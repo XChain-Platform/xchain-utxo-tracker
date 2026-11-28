@@ -158,23 +158,34 @@ module.exports = {
         return await this.addTransaction("del", kTx(txidLower), null)
     },
 
-    // Deletes the T (exact txid->block) records for every transaction created
-    // in blockHash, via the W creation-block reverse index (every transaction
-    // has at least one output, so its txid always appears there). Called
-    // from deleteBlock; kept as its own method (mirroring
-    // removeCreatedOutputsInBlock's separate W scan over the O/H records) so
-    // it stays independently testable.
+    // Delete the T/X/Y records for every transaction created in blockHash.
+    // Read Y first because it names outputless transactions, then read W as a
+    // fallback for bulk-seeded blocks that have no Y recovery records.
     async deleteTransactionsInBlock(blockHash) {
-        const prefixBuf = Buffer.concat([pb(P_OUT_BLK), h2b(blockHash)])
-        const options = {
-            gte: prefixBuf,
-            lte: rangeEnd(prefixBuf),
+        const recoveryPrefix = Buffer.concat([pb(P_TX_BLOCK_RECOVERY), h2b(blockHash)])
+        const recoveryOptions = {
+            gte: recoveryPrefix,
+            lte: rangeEnd(recoveryPrefix),
             keys: true,
             values: false
         }
 
         const seenTxids = new Set()
-        for await (const [key] of this.db.iterator(options)) {
+        for await (const [key] of this.db.iterator(recoveryOptions)) {
+            // Decode the Y key: [Y(1)][blockHash(32)][txid(32)].
+            const txidHex = b2h(key.slice(33, 65))
+            seenTxids.add(txidHex)
+            await this.deleteTxBlockRecord(txidHex, blockHash)
+        }
+
+        const outputPrefix = Buffer.concat([pb(P_OUT_BLK), h2b(blockHash)])
+        const outputOptions = {
+            gte: outputPrefix,
+            lte: rangeEnd(outputPrefix),
+            keys: true,
+            values: false
+        }
+        for await (const [key] of this.db.iterator(outputOptions)) {
             // W key: [W(1)][blockHash(32)][txid(32)][outputIndex(4)]
             const txidHex = b2h(key.slice(33, 65))
             // A tx with several outputs has one W record per output, all

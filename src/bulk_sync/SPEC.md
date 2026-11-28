@@ -226,10 +226,10 @@ override and records its decision as `txIndex` in `L.json`; `loadKeys` defaults 
 recorded value and detects X/Y files only for an `L.json` without the field. `deriveKeys`
 first removes every prefix file and `L.json` an earlier run left in the keys dir, so a
 reused `--out` never loads another run's T/X/Y or I/J.
-The full txids and their blocks come from the pre-cancellation outputs stream, which
-names every transaction's txid and block (every transaction has at least one output,
-and a transaction's outputs are adjacent). This pass runs before the outputs stream becomes eligible for
-disk-pressure cleanup and emits:
+The full txids and their blocks come from the meta tx list, which names every
+transaction, including one whose provably unspendable outputs have no outputs-stream
+record. The raw index records are captured before `meta-done`, so the meta stream is
+fully consumed before it becomes eligible for disk-pressure cleanup. The tx-index pass emits:
 
 - `T.dat`, 101 B: `'T'+txid(32)`, then `heightBE(4)+blockHash(32)+fullTxid(32)`. The
   height only orders the sort so that, when two blocks carry the same txid (a duplicate
