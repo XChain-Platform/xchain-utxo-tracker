@@ -272,7 +272,46 @@ function trackExtractionProgress(pv, taskId) {
     })
 }
 
-function extractArchive(taskId, source, destination, totalUncompressedBytes) {
+function waitForExtractionChild(child, label, initMessage, onFailure) {
+    return new Promise((resolve) => {
+        let settled = false
+        const finish = (error) => {
+            if (settled) return
+            settled = true
+            if (error) onFailure(child)
+            resolve({ child, error })
+        }
+        child.once('close', (code) => finish(code === 0 ? null : new Error(`${label} exited with code ${code}`)))
+        child.once('error', (err) => finish(new Error(`${initMessage}: ${err.message}`)))
+    })
+}
+
+async function waitForExtractionPipeline(processes) {
+    const terminated = new Set()
+    const stopOthers = (failed) => {
+        for (const child of Object.values(processes)) {
+            if (child === failed || child.exitCode !== null || child.signalCode !== null) continue
+            if (child.kill('SIGTERM')) terminated.add(child)
+        }
+    }
+    const specs = [
+        [processes.pigz, 'pigz', 'pigz fail to init'],
+        [processes.pv, 'pv', 'pv failed to init'],
+        [processes.tar, 'tar', 'tar failed to init'],
+    ]
+    const results = await Promise.all(specs.map((spec) => waitForExtractionChild(...spec, stopOthers)))
+    const failure = results.find(({ child, error }) => error && !terminated.has(child))
+        || results.find(({ error }) => error)
+    if (failure) throw failure.error
+}
+
+function handleExtractionPipeError(err) {
+    if (!err || err.code !== 'EPIPE') {
+        logger.error(`Extraction pipeline write failed: ${err && err.message ? err.message : String(err)}`)
+    }
+}
+
+async function extractArchive(taskId, source, destination, totalUncompressedBytes) {
     // Execute pigz -d -> pv -> tar -x
     const pigz = spawn('pigz', ['-d', '-c', source])
 
@@ -284,6 +323,8 @@ function extractArchive(taskId, source, destination, totalUncompressedBytes) {
     const tar = spawn('tar', ['-x', '-f', '-', '-C', destination])
 
     // Connect the processes
+    pv.stdin.on('error', handleExtractionPipeError)
+    tar.stdin.on('error', handleExtractionPipeError)
     pigz.stdout.pipe(pv.stdin)
     pv.stdout.pipe(tar.stdin)
 
@@ -293,41 +334,11 @@ function extractArchive(taskId, source, destination, totalUncompressedBytes) {
     pigz.stderr.on('data', (data) => { logger.error(`Error from pigz: ${data}`) })
     tar.stderr.on('data', (data) => { logger.error(`Error from tar: ${data}`) })
 
-    return new Promise((resolve, reject) => {
-        let pigzError = null
-        let pvError = null
-        let tarError = null
-
-        pigz.on('close', (code) => {
-            if (code !== 0) pigzError = new Error(`pigz exited with code ${code}`)
-        })
-        pv.on('close', (code) => {
-            if (code !== 0) pvError = new Error(`pv exited with code ${code}`)
-        })
-        tar.on('close', (code) => {
-            if (code !== 0) tarError = new Error(`tar exited with code ${code}`)
-
-            if (pigzError || pvError || tarError) {
-                reject(pigzError || pvError || tarError);
-            } else {
-                // tar exiting 0 says the members were written SOMEWHERE under
-                // `destination`, never that they landed as a usable store at its root:
-                // extraction preserves the archive's own directories, so a store packed
-                // one level down lands at destination/<dir>/CURRENT and the tracker
-                // would reopen onto an empty DB. Assert the ground truth on disk; the
-                // destination here is the staging directory, so a failure aborts the
-                // restore with the live store still in place.
-                try { assertExtractedStoreOrThrow(destination) }
-                catch (err) { return reject(err) }
-                logger.info(`Extraction completed. Dir "${destination}".`);
-                resolve(destination)
-            }
-        })
-
-        pigz.on('error', (err) => reject(new Error(`pigz fail to init: ${err.message}`)));
-        pv.on('error', (err) => reject(new Error(`pv failed to init: ${err.message}`)));
-        tar.on('error', (err) => reject(new Error(`tar failed to init: ${err.message}`)));
-    })
+    await waitForExtractionPipeline({ pigz, pv, tar })
+    // Confirm that archive members landed as a usable store at its root.
+    assertExtractedStoreOrThrow(destination)
+    logger.info(`Extraction completed. Dir "${destination}".`)
+    return destination
 }
 
 // Empties `directoryPath`, leaving the entry named `keep` (a staged store) alone.
