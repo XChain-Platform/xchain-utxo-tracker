@@ -25,13 +25,18 @@ const { createTestApp, createMockTracker } = require('./support/test_app');
 
 const MAIN_CAP = 3;
 const PROBE_CAP = 2;
+const STALLED_BODY_BYTES = 1000;
+const PARSER_BODY_LIMIT_BYTES = 100 * 1024;
+const BODY_BYTE_BUDGET = 8 * PARSER_BODY_LIMIT_BYTES;
 
 // Headers plus the first byte of a 1000-byte JSON body, then nothing more.
 function openStalled(port, requestLine) {
     return new Promise((resolve, reject) => {
         const socket = net.connect(port, '127.0.0.1', () => {
             socket.write(requestLine + '\r\nHost: t\r\nContent-Type: application/json\r\n' +
-                'Content-Length: 1000\r\n\r\n{');
+                'Content-Length: ' + STALLED_BODY_BYTES + '\r\n\r\n{');
+            socket.reply = '';
+            socket.on('data', (chunk) => { socket.reply += chunk.toString('utf8'); });
             resolve(socket);
         });
         socket.on('error', () => {});
@@ -82,7 +87,8 @@ async function startServer() {
     tracker.getUtxosAddress.resolves([]);
     const app = createTestApp(tracker, '', {
         UTXO_TRACKER_MAX_CONCURRENT_REQUESTS: MAIN_CAP,
-        UTXO_TRACKER_MAX_CONCURRENT_PROBES: PROBE_CAP
+        UTXO_TRACKER_MAX_CONCURRENT_PROBES: PROBE_CAP,
+        UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES: BODY_BYTE_BUDGET
     });
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -137,15 +143,40 @@ async function probeReserveStaysFree(ctx) {
 async function completedBodyIsServed(ctx) {
     const socket = await openStalled(ctx.port, 'POST / HTTP/1.1');
     ctx.sockets.push(socket);
-    let reply = '';
-    socket.on('data', (c) => { reply += c.toString('utf8'); });
     await untilRequestsSeen(ctx, 1);
     // Finish the 1000-byte body: '{' plus padding plus '}' is a JSON object.
-    socket.write(' '.repeat(998) + '}');
-    await waitForReplyHeaders(socket, () => reply);
-    const statusLine = reply.split('\r\n')[0];
+    socket.write(' '.repeat(STALLED_BODY_BYTES - 2) + '}');
+    await waitForReplyHeaders(socket, () => socket.reply);
+    const statusLine = socket.reply.split('\r\n')[0];
     expect(statusLine).to.match(/^HTTP\/1\.1 \d{3}/);
     expect(statusLine).to.not.match(/ (400|413|429) /);
+}
+
+async function bodyBytesStayBounded(ctx) {
+    const { port } = ctx;
+    for (let i = 0; i < BODY_BYTE_BUDGET / PARSER_BODY_LIMIT_BYTES; i++) {
+        ctx.sockets.push(await openStalled(port, 'POST / HTTP/1.1'));
+    }
+    await untilRequestsSeen(ctx, BODY_BYTE_BUDGET / PARSER_BODY_LIMIT_BYTES);
+
+    const refused = [];
+    for (let i = 0; i < 16; i++) {
+        const socket = await openStalled(port, 'POST / HTTP/1.1');
+        ctx.sockets.push(socket);
+        refused.push(socket);
+    }
+    await untilRequestsSeen(ctx, BODY_BYTE_BUDGET / PARSER_BODY_LIMIT_BYTES + refused.length);
+    await Promise.all(refused.map((socket) => waitForReplyHeaders(socket, () => socket.reply)));
+    for (const socket of refused) {
+        expect(socket.reply.split('\r\n')[0], 'upload admitted above body byte budget').to.match(/ 429 /);
+        expect(socket.reply).to.include('Connection: close');
+    }
+
+    ctx.sockets[0].destroy();
+    await new Promise((resolve) => setImmediate(resolve));
+    const rpc = await request(port, 'POST', '/',
+        JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getbootstrap', params: [] }));
+    expect(rpc.status, 'body byte reservation was not released after abort').to.equal(401);
 }
 
 describe('stalled JSON body uploads hold no concurrency slot', function () {
@@ -157,4 +188,5 @@ describe('stalled JSON body uploads hold no concurrency slot', function () {
     it('leaves the main cap free for other callers while POST bodies stall', () => mainCapStaysFree(ctx));
     it('leaves the /status probe reserve free while GET /status bodies stall', () => probeReserveStaysFree(ctx));
     it('still answers a stalled body once it completes', () => completedBodyIsServed(ctx));
+    it('refuses uploads above the process-wide in-flight body byte budget', () => bodyBytesStayBounded(ctx));
 });
