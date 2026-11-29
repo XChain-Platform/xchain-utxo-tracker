@@ -38,6 +38,7 @@
 'use strict';
 
 const { envInt, intKnob } = require('./env_int');
+const DEFAULT_TRUSTED_SERVICE_PEERS = '127.0.0.0/8,::1,172.16.0.0/12';
 
 // A flag is on for exactly the two spellings the old read sites accepted, so
 // FALSE, 0 and yes all stay off exactly as they did before.
@@ -169,7 +170,9 @@ module.exports = {
     get CORS_ORIGIN() { return process.env.CORS_ORIGIN; },
     get UTXO_TRACKER_RATE_LIMIT_RPM() { return process.env.UTXO_TRACKER_RATE_LIMIT_RPM; },
     get UTXO_TRACKER_TRUST_PROXY_HOPS() { return process.env.UTXO_TRACKER_TRUST_PROXY_HOPS; },
-    get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS() { return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS; },
+    get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS() {
+        return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS ?? DEFAULT_TRUSTED_SERVICE_PEERS;
+    },
     get UTXO_TRACKER_MAX_CONCURRENT_PROBES() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_PROBES; },
     get UTXO_TRACKER_MAX_CONCURRENT_REQUESTS() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; },
 

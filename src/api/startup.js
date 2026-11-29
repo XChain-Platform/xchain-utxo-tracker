@@ -167,6 +167,11 @@ function trustedPeerSkip(raw) {
     return isTrusted ? (req) => isTrusted(req.ip) : () => false
 }
 
+function resolveServicePeerConfig(config) {
+    return config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined
+        ? { ...config, UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS } : config
+}
+
 // Reject implausible depths that would trust client-written forwarding entries.
 const MAX_TRUST_PROXY_HOPS = 10
 
@@ -194,13 +199,10 @@ function installBaseMiddleware(app, config) {
     // the downstream concurrency caps but do not share one request budget.
     const rateLimitWindowMs = 60 * 1000
     const rateLimitRpm = resolveRateLimitRpm(config.UTXO_TRACKER_RATE_LIMIT_RPM)
-    const trustedPeers = config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined
-        ? serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS
-        : config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS
     app.use(rateLimit({
         windowMs: rateLimitWindowMs,
         limit: rateLimitRpm,
-        skip: trustedPeerSkip(trustedPeers),
+        skip: trustedPeerSkip(config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS),
         standardHeaders: true,
         legacyHeaders: false,
         validate: { xForwardedForHeader: trustProxyHops > 0 },
@@ -404,10 +406,11 @@ function createApp(config){
 
 //Start the tracker
 async function startApi(config){
+    config = resolveServicePeerConfig(config)
     const app = createApp(config)
     const tracker = appTrackers.get(app)
     const loops = appLoops.get(app)
     loops.launch(tracker)
     listen(app, tracker, loops, config)
 }
-module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, resolveTrustedPeers, installBaseMiddleware, createLoopRecorder }
+module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, resolveTrustedPeers, resolveServicePeerConfig, installBaseMiddleware, createLoopRecorder }

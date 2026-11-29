@@ -22,18 +22,22 @@ const { expect } = require('chai');
 const express = require('express');
 const supertest = require('supertest');
 
-const { installBaseMiddleware, resolveTrustProxyHops, resolveTrustedPeers } = require('../../src/api/startup');
+const { installBaseMiddleware, resolveTrustProxyHops, resolveTrustedPeers, resolveServicePeerConfig } = require('../../src/api/startup');
+const serviceConfig = require('../../src/config');
 
 const LIMIT = 3;
+const RAIL_REPLAY_SECONDS = 5 * 60;
 
-function buildApp(extraConfig) {
+function buildApp(extraConfig, useStartupDefaults = false) {
     const app = express();
-    installBaseMiddleware(app, {
+    let config = {
         installUnmatchedRouteLabel: () => {},
         CORS_ORIGIN: undefined,
         UTXO_TRACKER_RATE_LIMIT_RPM: String(LIMIT),
         ...extraConfig
-    });
+    };
+    if (useStartupDefaults) config = resolveServicePeerConfig(config);
+    installBaseMiddleware(app, config);
     app.get('/status', (req, res) => res.json({ ok: true }));
     return app;
 }
@@ -68,9 +72,40 @@ async function sendFromLoopback(app, paths) {
     }
 }
 
+async function withUnsetTrustedPeers(run) {
+    const previous = process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS;
+    delete process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS;
+    try {
+        return await run();
+    } finally {
+        if (previous === undefined) delete process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS;
+        else process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS = previous;
+    }
+}
+
+async function replayTwoClients(app) {
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    try {
+        const pollingClient = supertest.agent(server);
+        const buildingClient = supertest.agent(server);
+        const pollStatuses = [];
+        const builds = [];
+        for (let second = 0; second < RAIL_REPLAY_SECONDS; second++) {
+            for (const path of ['/status', '/tx/' + second, '/status']) {
+                pollStatuses.push((await pollingClient.get(path)).status);
+            }
+            if (second % 5 === 0) builds.push(await buildingClient.get('/utxos/build-' + second));
+        }
+        return { pollStatuses, builds };
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+}
+
 describe('tracker per-IP rate limiter and X-Forwarded-For', function () {
     it('a forged X-Forwarded-For does not grant a fresh bucket when no hop count is set', async function () {
-        const responses = await sendRotating(buildApp({}), LIMIT + 2);
+        const responses = await sendRotating(buildApp({ UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: '' }), LIMIT + 2);
         const statuses = responses.map((r) => r.status);
         expect(statuses.slice(0, LIMIT)).to.deep.equal([200, 200, 200]);
         expect(statuses.slice(LIMIT), 'rotating X-Forwarded-For walked past the per-IP limit').to.deep.equal([429, 429]);
@@ -78,7 +113,10 @@ describe('tracker per-IP rate limiter and X-Forwarded-For', function () {
     });
 
     it('a declared hop count still gives each forwarded client its own bucket', async function () {
-        const responses = await sendRotating(buildApp({ UTXO_TRACKER_TRUST_PROXY_HOPS: '1' }), LIMIT + 2);
+        const responses = await sendRotating(buildApp({
+            UTXO_TRACKER_TRUST_PROXY_HOPS: '1',
+            UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: ''
+        }), LIMIT + 2);
         expect(responses.map((r) => r.status)).to.deep.equal([200, 200, 200, 200, 200]);
     });
 
@@ -94,14 +132,21 @@ describe('tracker per-IP rate limiter and X-Forwarded-For', function () {
 });
 
 describe('tracker per-IP rate limiter trusted peers', function () {
-    it('keeps builds available while a trusted encoder polls past the shared budget', async function () {
-        const app = buildApp({ UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: '127.0.0.1' });
-        app.get('/utxos/:address', (req, res) => res.json({ utxos: [] }));
-        const paths = new Array(LIMIT * 4).fill('/status');
-        for (let i = LIMIT; i < paths.length; i += LIMIT) paths[i] = '/utxos/build-' + i;
-        const responses = await sendFromLoopback(app, paths);
-        expect(responses.map((r) => r.status)).to.deep.equal(new Array(paths.length).fill(200));
-        expect(responses.filter((r, i) => paths[i].startsWith('/utxos/')).every((r) => Array.isArray(r.body.utxos))).to.equal(true);
+    it('keeps every build available in a five-minute two-client rail replay with no setting injected', async function () {
+        await withUnsetTrustedPeers(async () => {
+            const app = buildApp({}, true);
+            app.get('/tx/:txid', (req, res) => res.json({ block: null }));
+            app.get('/utxos/:address', (req, res) => res.json({ utxos: [] }));
+            const { pollStatuses, builds } = await replayTwoClients(app);
+            expect(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS).to.include('127.0.0.0/8');
+            expect(resolveTrustedPeers(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS)('172.19.8.4')).to.equal(true);
+            expect(resolveTrustedPeers(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS)('192.168.1.2')).to.equal(false);
+            expect(pollStatuses).to.have.length(RAIL_REPLAY_SECONDS * 3);
+            expect(pollStatuses.every((status) => status === 200)).to.equal(true);
+            expect(builds).to.have.length(RAIL_REPLAY_SECONDS / 5);
+            expect(builds.every((response) => response.status === 200)).to.equal(true);
+            expect(builds.every((response) => Array.isArray(response.body.utxos))).to.equal(true);
+        });
     });
 
     it('still refuses an untrusted caller after the configured budget', async function () {
@@ -113,12 +158,12 @@ describe('tracker per-IP rate limiter trusted peers', function () {
         expect(responses.slice(LIMIT).map((r) => r.status)).to.deep.equal([429, 429]);
     });
 
-    it('reads the centralized config when the startup config omits the trusted peers key', async function () {
+    it('allows an explicit empty centralized setting to disable the default', async function () {
         const previous = process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS;
-        process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS = '127.0.0.1';
+        process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS = '';
         try {
-            const responses = await sendFromLoopback(buildApp({}), new Array(LIMIT + 2).fill('/status'));
-            expect(responses.map((r) => r.status)).to.deep.equal(new Array(LIMIT + 2).fill(200));
+            const responses = await sendFromLoopback(buildApp({}, true), new Array(LIMIT + 2).fill('/status'));
+            expect(responses.map((r) => r.status)).to.deep.equal([200, 200, 200, 429, 429]);
         } finally {
             if (previous === undefined) delete process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS;
             else process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS = previous;
