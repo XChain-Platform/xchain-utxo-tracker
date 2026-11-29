@@ -86,12 +86,15 @@ async function withUnsetTrustedPeers(run) {
 async function replayTwoClients(app) {
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
+    const originalNow = Date.now;
+    const startedAt = originalNow();
     try {
         const pollingClient = supertest.agent(server);
         const buildingClient = supertest.agent(server);
         const pollStatuses = [];
         const builds = [];
-        for (let second = 0; second < RAIL_REPLAY_SECONDS; second++) {
+        for (let second = 0; second <= RAIL_REPLAY_SECONDS; second++) {
+            Date.now = () => startedAt + second * 1000;
             for (const path of ['/status', '/tx/' + second, '/status']) {
                 pollStatuses.push((await pollingClient.get(path)).status);
             }
@@ -99,6 +102,7 @@ async function replayTwoClients(app) {
         }
         return { pollStatuses, builds };
     } finally {
+        Date.now = originalNow;
         await new Promise((resolve) => server.close(resolve));
     }
 }
@@ -141,9 +145,9 @@ describe('tracker per-IP rate limiter trusted peers', function () {
             expect(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS).to.include('127.0.0.0/8');
             expect(resolveTrustedPeers(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS)('172.19.8.4')).to.equal(true);
             expect(resolveTrustedPeers(serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS)('192.168.1.2')).to.equal(false);
-            expect(pollStatuses).to.have.length(RAIL_REPLAY_SECONDS * 3);
+            expect(pollStatuses).to.have.length((RAIL_REPLAY_SECONDS + 1) * 3);
             expect(pollStatuses.every((status) => status === 200)).to.equal(true);
-            expect(builds).to.have.length(RAIL_REPLAY_SECONDS / 5);
+            expect(builds).to.have.length(RAIL_REPLAY_SECONDS / 5 + 1);
             expect(builds.every((response) => response.status === 200)).to.equal(true);
             expect(builds.every((response) => Array.isArray(response.body.utxos))).to.equal(true);
         });
