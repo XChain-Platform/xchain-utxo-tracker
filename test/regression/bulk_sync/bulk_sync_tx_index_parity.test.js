@@ -27,6 +27,7 @@ const { expect } = require('chai');
 const { ClassicLevel } = require('classic-level');
 
 const { OutputsWriter, SpendsWriter, MetaWriter } = require('../../../src/bulk_sync/writers.js');
+const { processBlock }   = require('../../../src/bulk_sync/process_block.js');
 const { externalSort }   = require('../../../src/bulk_sync/merger/external_sort.js');
 const { leftAntiJoin }   = require('../../../src/bulk_sync/merger/streaming_join.js');
 const { deriveKeys }     = require('../../../src/bulk_sync/merger/derive_keys.js');
@@ -49,40 +50,49 @@ const TX_B = h32('ti-tx-b');
 // Shares TX_A's first 8 bytes but is a different transaction in a later block.
 const TX_C = Buffer.concat([TX_A.subarray(0, 8), h32('ti-tx-c').subarray(8)]);
 const TX_D = h32('ti-tx-d');
+const TX_E = h32('ti-tx-all-unspendable');
 
 const SEEDED_TXS = [
     { txid: TX_A, block: block1, outputs: 2 },
     { txid: TX_B, block: block2, outputs: 1 },
+    // Represent a transaction whose outputs processBlock omits as unspendable.
+    { txid: TX_E, block: block2, outputs: 0 },
     { txid: TX_C, block: block3, outputs: 1 },
     { txid: TX_D, block: block3, outputs: 3 },
 ];
 
+function fakeTx(txid, outputCount, inputs = []) {
+    const outs = [];
+    for (let v = 0; v < outputCount; v++) {
+        outs.push({ value: 1000n + BigInt(v), script: Buffer.from([0x51, v]) });
+    }
+    return { getHash: () => Buffer.from(txid).reverse(), ins: inputs, outs };
+}
+
 function writeInputs(tmp) {
     const outputsPath = path.join(tmp, 'outputs.dat');
-    const w = new OutputsWriter(outputsPath, 'dogecoin', 'regtest', block1.height, block3.height);
-    // Later blocks first: the slot owner must come from the sort, not the file order.
-    for (const t of SEEDED_TXS.slice().reverse()) {
-        for (let v = 0; v < t.outputs; v++) {
-            w.append(t.txid, v, 1000n + BigInt(v), t.block.height, h32('ti-script-' + t.txid.toString('hex') + v), t.block.hash, false);
-        }
-    }
-    w.close();
-
     const spendsPath = path.join(tmp, 'spends.dat');
-    const sp = new SpendsWriter(spendsPath, 'dogecoin', 'regtest', block1.height, block3.height);
-    sp.append(TX_A, 1, TX_B);
-    sp.close();
-
     const metaPath = path.join(tmp, 'meta.dat');
-    const meta = new MetaWriter(metaPath, 'dogecoin', 'regtest', block1.height, block3.height);
-    meta.writeBlock(block1.height, block1.ts, block1.hash, block1.prev, [TX_A]);
-    meta.writeBlock(block2.height, block2.ts, block2.hash, block2.prev, [TX_B]);
-    meta.writeBlock(block3.height, block3.ts, block3.hash, block3.prev, [TX_C, TX_D]);
-    meta.close();
+    const writers = {
+        outputs: new OutputsWriter(outputsPath, 'dogecoin', 'regtest', block1.height, block3.height),
+        spends: new SpendsWriter(spendsPath, 'dogecoin', 'regtest', block1.height, block3.height),
+        meta: new MetaWriter(metaPath, 'dogecoin', 'regtest', block1.height, block3.height),
+    };
+    const spendA1 = { hash: Buffer.from(TX_A).reverse(), index: 1 };
+    const unspendable = fakeTx(TX_E, 0);
+    unspendable.outs.push({ value: 0n, script: Buffer.from([0x6a, 0x00]) });
+    processBlock({ prevHash: Buffer.from(block1.prev).reverse(), timestamp: block1.ts,
+        transactions: [fakeTx(TX_A, 2)] }, block1.height, block1.hash, writers);
+    const block2Stats = processBlock({ prevHash: Buffer.from(block2.prev).reverse(), timestamp: block2.ts,
+        transactions: [fakeTx(TX_B, 1, [spendA1]), unspendable] }, block2.height, block2.hash, writers);
+    expect(block2Stats).to.include({ txs: 2, outputs: 1 });
+    processBlock({ prevHash: Buffer.from(block3.prev).reverse(), timestamp: block3.ts,
+        transactions: [fakeTx(TX_C, 1), fakeTx(TX_D, 3)] }, block3.height, block3.hash, writers);
+    for (const writer of Object.values(writers)) writer.close();
     return { outputsPath, spendsPath, metaPath };
 }
 
-async function seed(tmp, deriveOpts, cleanupOutputs) {
+async function seed(tmp, deriveOpts, cleanupOutputs, cleanupMeta) {
     const { outputsPath, spendsPath, metaPath } = writeInputs(tmp);
     const outputsSorted = path.join(tmp, 'outputs-sorted.dat');
     const spendsSorted  = path.join(tmp, 'spends-sorted.dat');
@@ -97,6 +107,7 @@ async function seed(tmp, deriveOpts, cleanupOutputs) {
         outDir: keysDir, tmpDir: path.join(tmp, 'derive'),
         ramBudgetBytes: 1 << 20, network: 'dogecoin-regtest', undoBlocks: 2, outputsRecordSize: 113,
         onProgress(ev) {
+            if (cleanupMeta && ev.phase === 'meta-done') fs.renameSync(metaPath, metaPath + '.freed');
             if (cleanupOutputs && ev.phase === 'script-cand-raw-done') fs.unlinkSync(outputsPath);
         },
     }, deriveOpts));
@@ -153,12 +164,12 @@ async function withStore(dbPath, fn) {
 
 async function matchesLiveInsertTransaction(tmp) {
     const { dbPath, stats } = await seedAndLoad(tmp);
-    expect(stats.T).to.equal(4);
-    expect(stats.X).to.equal(4);
-    expect(stats.Y).to.equal(3);
+    expect(stats.T).to.equal(5);
+    expect(stats.X).to.equal(5);
+    expect(stats.Y).to.equal(4);
     const seeded = await seededTxRecords(dbPath);
     const live   = await liveTxRecords(tmp);
-    expect(live.size).to.equal(4 + 4 + 3);
+    expect(live.size).to.equal(5 + 5 + 4);
     expect(Array.from(seeded.entries()).sort()).to.deep.equal(Array.from(live.entries()).sort());
 }
 
@@ -218,9 +229,17 @@ async function explicitOptOutSeedsNothing(tmp) {
 
 async function survivesOutputsCleanup(tmp) {
     const { keysDir, stats } = await seed(tmp, {}, true);
-    expect(stats.T).to.equal(4);
-    expect(stats.X).to.equal(4);
-    expect(stats.Y).to.equal(3);
+    expect(stats.T).to.equal(5);
+    expect(stats.X).to.equal(5);
+    expect(stats.Y).to.equal(4);
+    expect(fs.existsSync(path.join(keysDir, 'T.dat'))).to.equal(true);
+}
+
+async function survivesMetaCleanup(tmp) {
+    const { keysDir, stats } = await seed(tmp, {}, false, true);
+    expect(stats.T).to.equal(5);
+    expect(stats.X).to.equal(5);
+    expect(stats.Y).to.equal(4);
     expect(fs.existsSync(path.join(keysDir, 'T.dat'))).to.equal(true);
 }
 
@@ -272,15 +291,15 @@ async function legacyLJsonFallsBackToFiles(tmp) {
     fs.writeFileSync(lPath, JSON.stringify(L));
     const dbPath = path.join(tmp, 'db');
     const { stats } = await loadKeys({ keysDir, dbPath });
-    expect(stats.X).to.equal(4);
-    expect(stats.Y).to.equal(3);
+    expect(stats.X).to.equal(5);
+    expect(stats.Y).to.equal(4);
 }
 
 async function replacesLegacyT(tmp) {
     const { dbPath } = await seedAndLoad(tmp, { removeSpent: false }, { removeSpent: false });
     const seeded = await seededTxRecords(dbPath);
     const tLens = Array.from(seeded.entries()).filter(([k]) => k.startsWith('54')).map(([, v]) => v.length / 2);
-    expect(tLens).to.deep.equal([64, 64, 64, 64]);
+    expect(tLens).to.deep.equal([64, 64, 64, 64, 64]);
 }
 
 describe('Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y)', function () {
@@ -295,6 +314,7 @@ describe('Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B
     it('answers get_tx_block for seeded history', () => answersGetTxBlock(tmp));
     it('rolls back a seeded tip block without disturbing earlier seeded transactions', () => rollsBackSeededTip(tmp));
     it('survives production cleanup of the consumed outputs stream', () => survivesOutputsCleanup(tmp));
+    it('survives production cleanup of the consumed meta stream', () => survivesMetaCleanup(tmp));
     it('supports an explicit T, X and Y opt-out', () => explicitOptOutSeedsNothing(tmp));
     it('replaces the legacy 32-byte T when removeSpent is false', () => replacesLegacyT(tmp));
     it('a txIndex-off derive into a reused keys dir loads no T, X or Y from the earlier run', () => reusedKeysDirDropsStaleTxIndex(tmp));

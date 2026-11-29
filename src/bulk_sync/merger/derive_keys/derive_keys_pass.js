@@ -29,8 +29,8 @@ const { resolveUndoBlocks }    = require('../../../chain/undo_blocks.js')
 const {
     P_BLOCK, P_TX, P_OUTPUT, P_OUT_HINT, P_STORED_BLK,
     P_TX_EXACT, P_TX_BLOCK_RECOVERY,
-    OUTPUTS_RECORD_SIZE, OUTPUTS_HEADER_SIZE,
-    OUT_TXID, OUT_VOUT, OUT_VALUE, OUT_HEIGHT, OUT_SCRIPT, OUT_BLOCK, OUT_COINBASE,
+    OUTPUTS_RECORD_SIZE,
+    OUT_TXID, OUT_VOUT, OUT_VALUE, OUT_HEIGHT, OUT_SCRIPT, OUT_COINBASE,
     LAYOUT, noop, ensureDir, clearPriorDeriveOutputs, FlatWriter, sortByKey,
 } = require('./record_layout.js')
 const { writeScriptCandidates,
@@ -85,7 +85,7 @@ const TX_INDEX_LAYOUT = {
  *                                          When true, T/X/Y are emitted in the
  *                                          live shape (64-byte T, exact-txid X,
  *                                          window-limited Y) from the full txids
- *                                          in the outputs stream, and the legacy
+ *                                          in the meta tx list, and the legacy
  *                                          32-byte T is not.
  * @param {Function} opts.onProgress       callback({phase, ...})
  */
@@ -96,10 +96,10 @@ async function deriveKeys(opts) {
     const stats = {}
 
     clearPriorDeriveOutputs(ctx.outDir, [...Object.keys(LAYOUT), ...Object.keys(TX_INDEX_LAYOUT)])
-    const { lastHeight, lastBlockHash } = await deriveBlockKeys(ctx, stats)
+    const { lastHeight, lastBlockHash, txIndexRaw } = await deriveBlockKeys(ctx, stats)
     await deriveOutputKeys(ctx, stats)
     const wMinHeight = Math.max(0, lastHeight - ctx.undoBlocks + 1)
-    if (ctx.txIndex) await deriveTxIndexKeys(ctx, stats, wMinHeight)
+    if (ctx.txIndex) await deriveTxIndexKeys(ctx, stats, txIndexRaw)
     const { candSortedPath } = await writeScriptCandidates(ctx, stats, lastHeight)
     await deriveScriptKeys(ctx, stats, candSortedPath, wMinHeight)
     await deriveSpendKeys(ctx, stats)
@@ -162,7 +162,8 @@ async function deriveBlockKeys(ctx, stats) {
     const tRawPath = path.join(tmpDir, 'T-raw.dat')
     const nRawPath = path.join(tmpDir, 'N-raw.dat')
 
-    const { bRaw, tRaw, nWindow, lastHeight, lastBlockHash } = scanMetaBlocks(ctx, meta, bRawPath, tRawPath)
+    const txIndexRaw = ctx.txIndex ? openTxIndexRaw(ctx, meta.lastHeight) : null
+    const { bRaw, tRaw, nWindow, lastHeight, lastBlockHash } = scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw)
 
     // Write N raw (at most `undoBlocks` entries).
     {
@@ -192,13 +193,13 @@ async function deriveBlockKeys(ctx, stats) {
     try { fs.unlinkSync(tRawPath) } catch (_) {}
     try { fs.unlinkSync(nRawPath) } catch (_) {}
     onProgress({ phase: 'sort-BTN-done' })
-    return { lastHeight, lastBlockHash }
+    return { lastHeight, lastBlockHash, txIndexRaw }
 }
 
 // Streams every meta block into B-raw and, unless removeSpent is set, T-raw,
-// and keeps the last undoBlocks block hashes for N. Closes the reader and both
-// writers.
-function scanMetaBlocks(ctx, meta, bRawPath, tRawPath) {
+// and keeps the last undoBlocks block hashes for N. When txIndex is enabled,
+// captures its raw records in this same pass. Closes the reader and writers.
+function scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw) {
     const { removeSpent, txIndex, undoBlocks } = ctx
 
     const bRaw = new FlatWriter(bRawPath, LAYOUT.B.recordSize)
@@ -231,6 +232,7 @@ function scanMetaBlocks(ctx, meta, bRawPath, tRawPath) {
                     })
                 }
             }
+            if (txIndexRaw) writeTxIndexRaw(txIndexRaw, blk)
 
             // N window: keep only the last `undoBlocks` block hashes.
             nWindow.push(Buffer.from(blk.blockHash))
@@ -243,48 +245,49 @@ function scanMetaBlocks(ctx, meta, bRawPath, tRawPath) {
         meta.close()
         bRaw.close()
         if (tRaw) tRaw.close()
+        if (txIndexRaw) {
+            for (const k of ['T', 'X', 'Y']) txIndexRaw.raw[k].close()
+        }
     }
     return { bRaw, tRaw, nWindow, lastHeight, lastBlockHash }
 }
 
-// Phase 9: the live-parity tx index. Every transaction has at least one output and
-// a tx's outputs are adjacent, so the pre-cancellation outputs stream names each
-// full txid with its block; X.dat and the window-limited Y.dat follow from it.
-async function deriveTxIndexKeys(ctx, stats, wMinHeight) {
-    const { outputsPath, outputsRecordSize, outDir, tmpDir, ramBudgetBytes, onProgress } = ctx
+function openTxIndexRaw(ctx, lastHeight) {
+    const { tmpDir } = ctx
     const raw = {}
     const rawPath = {}
     for (const k of ['T', 'X', 'Y']) {
         rawPath[k] = path.join(tmpDir, k + '-tx-raw.dat')
         raw[k] = new FlatWriter(rawPath[k], TX_INDEX_LAYOUT[k].recordSize)
     }
-    const reader = new RecordReader(outputsPath, OUTPUTS_HEADER_SIZE, outputsRecordSize)
-    let prev = null
-    try {
-        for (let rec = reader.next(); rec; rec = reader.next()) {
-            const fullTxid = rec.subarray(OUT_TXID, OUT_TXID + 32)
-            if (prev !== null && prev.equals(fullTxid)) continue
-            prev = Buffer.from(fullTxid)
-            const heightBE = rec.subarray(OUT_HEIGHT, OUT_HEIGHT + 4), blockHash = rec.subarray(OUT_BLOCK, OUT_BLOCK + 32)
-            raw.T.write((buf, off) => {
-                buf[off] = P_TX
-                fullTxid.copy(buf, off + 1); heightBE.copy(buf, off + 33)
-                blockHash.copy(buf, off + 37); fullTxid.copy(buf, off + 69)
-            })
-            raw.X.write((buf, off) => {
-                buf[off] = P_TX_EXACT
-                fullTxid.copy(buf, off + 1); blockHash.copy(buf, off + 33)
-            })
-            if (heightBE.readUInt32BE(0) < wMinHeight) continue
-            raw.Y.write((buf, off) => {
-                buf[off] = P_TX_BLOCK_RECOVERY
-                blockHash.copy(buf, off + 1); fullTxid.copy(buf, off + 33); fullTxid.copy(buf, off + 65)
-            })
-        }
-    } finally {
-        reader.close()
-        for (const k of ['T', 'X', 'Y']) raw[k].close()
+    const wMinHeight = Math.max(0, lastHeight - ctx.undoBlocks + 1)
+    return { raw, rawPath, wMinHeight }
+}
+function writeTxIndexRaw(txIndexRaw, blk) {
+    const { raw, wMinHeight } = txIndexRaw
+    for (const fullTxid of blk.txidList) {
+        raw.T.write((buf, off) => {
+            buf[off] = P_TX
+            fullTxid.copy(buf, off + 1); buf.writeUInt32BE(blk.height, off + 33)
+            blk.blockHash.copy(buf, off + 37); fullTxid.copy(buf, off + 69)
+        })
+        raw.X.write((buf, off) => {
+            buf[off] = P_TX_EXACT
+            fullTxid.copy(buf, off + 1); blk.blockHash.copy(buf, off + 33)
+        })
+        if (blk.height < wMinHeight) continue
+        raw.Y.write((buf, off) => {
+            buf[off] = P_TX_BLOCK_RECOVERY
+            blk.blockHash.copy(buf, off + 1); fullTxid.copy(buf, off + 33); fullTxid.copy(buf, off + 65)
+        })
     }
+}
+
+// Phase 9: sort the live-parity tx index captured during the meta scan, which
+// names every transaction even when all outputs are provably unspendable.
+async function deriveTxIndexKeys(ctx, stats, txIndexRaw) {
+    const { outDir, tmpDir, ramBudgetBytes, onProgress } = ctx
+    const { raw, rawPath } = txIndexRaw
     // T sorts on key plus height (37B) so a txid two blocks carry ends in block order.
     const sortKey = { T: 37, X: 33, Y: 65 }
     for (const k of ['T', 'X', 'Y']) {

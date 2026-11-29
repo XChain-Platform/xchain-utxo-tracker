@@ -25,6 +25,8 @@ const { installAdminGuard } = require('./admin_guard.js')
 const logger = getLogger()
 const appTrackers = new WeakMap()
 const appLoops = new WeakMap()
+const JSON_BODY_LIMIT_BYTES = 100 * 1024
+const DEFAULT_IN_FLIGHT_BODY_BYTES = 10 * 1024 * 1024
 
 async function getUtxos(tracker, address, opts){
     return await tracker.getUtxosAddress(address, opts)
@@ -261,6 +263,16 @@ function installConcurrencyGates(app, config) {
     return { probeGate, requestGate }
 }
 
+function installBodyByteGate(app, config) {
+    const limit = intKnob('UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES', config.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
+        { fallback: DEFAULT_IN_FLIGHT_BODY_BYTES, min: 1 })
+    const gate = concurrencyGate.createBodyByteGate({
+        limit,
+        maxBodyBytes: JSON_BODY_LIMIT_BYTES
+    })
+    app.use(gate)
+}
+
 // Prometheus /metrics plus a structured log shim, both DEFAULT OFF.
 // Nothing is registered and no timer starts unless METRICS_ENABLED (and, for
 // log shipping, LOG_SHIP_ENABLED + LOG_SHIP_URL) are set. Wired AFTER the
@@ -361,8 +373,9 @@ function createApp(config){
     const loops = createLoopRecorder(config.launchTracker)
     appLoops.set(app, loops)
     installBaseMiddleware(app, config)
-    // Parse ahead of the gates, raise parse errors behind them: see splitBodyParser.
-    const bodyParse = concurrencyGate.splitBodyParser(express.json())
+    // Reserve body bytes before parsing, then parse ahead of the request gates.
+    installBodyByteGate(app, config)
+    const bodyParse = concurrencyGate.splitBodyParser(express.json({ limit: JSON_BODY_LIMIT_BYTES }))
     app.use(bodyParse.parse)
     const { probeGate, requestGate } = installConcurrencyGates(app, config)
     app.use(bodyParse.raise)

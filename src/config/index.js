@@ -173,6 +173,9 @@ module.exports = {
     get UTXO_TRACKER_MAX_CONCURRENT_PROBES() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_PROBES; },
     get UTXO_TRACKER_MAX_CONCURRENT_REQUESTS() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; },
 
+    // Total worst-case bytes reserved by JSON parsers before request gates.
+    get UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES() { return process.env.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES; },
+
     // The environment a spawned child inherits, whole and live.
     get CHILD_ENV() { return process.env; },
 };

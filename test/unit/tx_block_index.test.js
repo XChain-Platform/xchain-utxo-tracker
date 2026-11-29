@@ -190,6 +190,50 @@ async function deletesLegacyTRecordWithoutRecoveryOnRollback() {
   expect(await db.getTransactions(txHash)).to.be.an('array').that.is.empty;
 }
 
+async function deletesTransactionWithoutOutputIndexOnRollback() {
+  const txHash = randHash();
+  const blockHash = randHash();
+
+  await db.insertBlock({ hash: blockHash, height: 6, timestamp: 1, previousHash: randHash() });
+  await db.insertTransaction({ hash: txHash, blockHash });
+  await db.endTransaction(true);
+
+  expect(await db.db.get(LevelUpStore.kTxExact(txHash))).to.not.equal(undefined);
+  expect(await db.db.get(LevelUpStore.kTxBlockRecovery(blockHash, txHash))).to.not.equal(undefined);
+
+  await db.beginTransaction();
+  await db.deleteBlock(blockHash);
+  await db.endTransaction(true);
+
+  expect(await db.getTransactions(txHash)).to.be.an('array').that.is.empty;
+  expect(await db.getTxBlock(txHash)).to.be.null;
+  expect(await db.db.get(LevelUpStore.kTxExact(txHash))).to.equal(undefined);
+  expect(await db.db.get(LevelUpStore.kTxBlockRecovery(blockHash, txHash))).to.equal(undefined);
+}
+
+async function deletesMixedOutputAndOutputlessTransactions() {
+  const outputTx = randHash();
+  const outputlessTx = randHash();
+  const blockHash = randHash();
+
+  await db.insertBlock({ hash: blockHash, height: 8, timestamp: 1, previousHash: randHash() });
+  await db.insertTransaction({ hash: outputTx, blockHash });
+  await db.insertOutputBlock({ scriptPubKey: randHash(), txHash: outputTx, outputIndex: 0, blockHash });
+  await db.insertTransaction({ hash: outputlessTx, blockHash });
+  await db.endTransaction(true);
+
+  await db.beginTransaction();
+  const deletedCount = await db.deleteTransactionsInBlock(blockHash);
+  await db.endTransaction(true);
+
+  expect(deletedCount).to.equal(2);
+  for (const txHash of [outputTx, outputlessTx]) {
+    expect(await db.getTransactions(txHash)).to.be.an('array').that.is.empty;
+    expect(await db.db.get(LevelUpStore.kTxExact(txHash))).to.equal(undefined);
+    expect(await db.db.get(LevelUpStore.kTxBlockRecovery(blockHash, txHash))).to.equal(undefined);
+  }
+}
+
 async function reportsCommittedTip() {
   const txHash = randHash();
   const blockHash = randHash();
@@ -231,6 +275,8 @@ function registerTxBlockIndexTests() {
   it('returns null for a malformed txid instead of throwing', rejectsMalformedTxid);
   it('returns null for a legacy pre-migration record with no stored full txid', rejectsLegacyRecord);
   it('deletes a 32-byte T record that has no Y recovery record on rollback', deletesLegacyTRecordWithoutRecoveryOnRollback);
+  it('deletes T, X and Y for a transaction with no output index on rollback', deletesTransactionWithoutOutputIndexOnRollback);
+  it('deletes indexed and outputless transactions together on rollback', deletesMixedOutputAndOutputlessTransactions);
   it('reports the store\'s own committed tip even when it is stale relative to the found tx', reportsCommittedTip);
   it('returns null when the tx\'s own block record no longer exists', rejectsMissingBlockRecord);
 }

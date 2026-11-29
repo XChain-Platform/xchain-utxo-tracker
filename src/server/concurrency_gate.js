@@ -37,6 +37,7 @@
 const { readInt } = require('../config/env_int');
 const { getLogger } = require('../observability');
 const logger = getLogger();
+const BODY_RESERVATION = Symbol('bodyByteReservation');
 
 // Parse a cap from the environment. A missing or unparseable value keeps the
 // caller's default (fail-safe: a typo must not silently remove the cap), and
@@ -225,6 +226,81 @@ function createConcurrencyGate(options){
     return middleware;
 }
 
+function bodyReservationBytes(req, maxBodyBytes){
+    const rawLength = req.headers && req.headers['content-length'];
+    if(rawLength !== undefined){
+        const text = String(rawLength).trim();
+        if(!/^(0|[1-9][0-9]*)$/.test(text)) return maxBodyBytes;
+        const declared = Number(text);
+        if(!Number.isSafeInteger(declared)) return maxBodyBytes;
+        return declared === 0 ? 0 : maxBodyBytes;
+    }
+    return req.headers && req.headers['transfer-encoding'] ? maxBodyBytes : 0;
+}
+
+function releaseBodyReservation(req){
+    const reservation = req && req[BODY_RESERVATION];
+    if(reservation) reservation.release();
+}
+
+/**
+ * Bound bytes held by body parsers before request concurrency gates.
+ *
+ * Every non-empty body reserves the parser's full per-body limit. Reserving
+ * only a small declared length would admit enough stalled sockets for their
+ * fixed overhead to dominate RSS, and would undercount compressed bodies. A
+ * chunked body makes the same reservation because its size is unknown. Excess
+ * uploads are refused and their connections closed.
+ *
+ * @param {object} options
+ * @param {number} options.limit Process-wide bytes available to body parsers.
+ * @param {number} options.maxBodyBytes Maximum bytes one parser can retain.
+ * @returns {function} Express middleware with .getStats() and .limit attached.
+ */
+function createBodyByteGate(options){
+    options = options || {};
+    const limit = options.limit > 0 ? Math.floor(options.limit) : 0;
+    const maxBodyBytes = options.maxBodyBytes > 0 ? Math.floor(options.maxBodyBytes) : 0;
+    const retryAfter = Number.isFinite(options.retryAfter) ? options.retryAfter : 1;
+    const body = options.body || { error: 'Server busy, retry shortly', code: 'SERVER_BUSY' };
+    const state = { inFlightBytes: 0, shed: 0 };
+
+    const middleware = function bodyByteGate(req, res, next){
+        if(limit <= 0 || maxBodyBytes <= 0) return next();
+        const bytes = bodyReservationBytes(req, maxBodyBytes);
+        if(bytes <= 0) return next();
+
+        if(bytes > limit - state.inFlightBytes){
+            state.shed++;
+            res.setHeader('Retry-After', String(retryAfter));
+            res.setHeader('Connection', 'close');
+            res.once('finish', () => req.destroy());
+            res.status(429).json(typeof body === 'function' ? body(req) : body);
+            return;
+        }
+
+        state.inFlightBytes += bytes;
+        let released = false;
+        const release = () => {
+            if(released) return;
+            released = true;
+            state.inFlightBytes -= bytes;
+        };
+        req[BODY_RESERVATION] = { release };
+        req.once('aborted', release);
+        res.once('close', release);
+        next();
+    };
+
+    middleware.limit = limit;
+    middleware.getStats = () => ({
+        limit,
+        in_flight_bytes: state.inFlightBytes,
+        shed: state.shed
+    });
+    return middleware;
+}
+
 /**
  * Split a body parser around the gates: read the body ahead of them, raise its error behind them.
  *
@@ -246,6 +322,7 @@ function splitBodyParser(parser){
     const PARSE_ERROR = Symbol('bodyParseError');
     return {
         parse: (req, res, next) => parser(req, res, (err) => {
+            releaseBodyReservation(req);
             if(err) req[PARSE_ERROR] = err;
             next();
         }),
@@ -253,4 +330,4 @@ function splitBodyParser(parser){
     };
 }
 
-module.exports = { createConcurrencyGate, resolveLimit, splitBodyParser };
+module.exports = { createConcurrencyGate, createBodyByteGate, resolveLimit, splitBodyParser };
