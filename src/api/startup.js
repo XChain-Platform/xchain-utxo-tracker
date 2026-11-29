@@ -14,6 +14,7 @@ const concurrencyGate = require('../server/concurrency_gate.js')
 const { parseCorsOrigin } = require('../server/cors_origin.js')
 const { limitedHandler } = require('../server/rate_limit_log.js')
 const { intKnob } = require('../config/env_int')
+const serviceConfig = require('../config')
 const memoryBudget = require('../store/memory_budget')
 const { nodeReachabilityFields, isNodeRpcStale } = require('./sync_status.js')
 const { resolveNodeTip } = require('../XChainUtxoTracker/catch_up_helpers.js')
@@ -130,23 +131,30 @@ async function setFreshnessHeaders(tracker, res, knownCommittedHeight, readAt){
     return f
 }
 
-// Read the per-IP rpm through the strict reader. 0 is refused, not a disable
-// switch: express-rate-limit v7+ blocks every request at a limit of 0.
+// 0 is refused because express-rate-limit blocks every request at a limit of 0.
 function resolveRateLimitRpm(raw) {
     return intKnob('UTXO_TRACKER_RATE_LIMIT_RPM', raw, { fallback: 500, min: 1 })
 }
 
-// A hop count above any real proxy depth would trust X-Forwarded-For entries the
-// client wrote, so a typo like '80' falls back to the safe default instead.
+function resolveTrustedPeers(raw) {
+    return serviceConfig.resolveTrustedPeers(raw, (message) => logger.error(message))
+}
+
+function trustedPeerSkip(raw) {
+    const isTrusted = resolveTrustedPeers(raw)
+    return isTrusted ? (req) => isTrusted(req.ip) : () => false
+}
+
+function resolveServicePeerConfig(config) {
+    return config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined
+        ? { ...config, UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS } : config
+}
+
+// Reject implausible depths that would trust client-written forwarding entries.
 const MAX_TRUST_PROXY_HOPS = 10
 
-// How many reverse proxies sit in front of the tracker, as handed to Express's
-// `trust proxy`. req.ip is the per-IP limiter's key, and `trust proxy: N` makes
-// req.ip the N-th entry from the right of X-Forwarded-For. The port is normally
-// published directly with no fronting proxy, so any N > 0 lets a direct caller
-// write that entry itself and pick a fresh limiter bucket per request. The
-// default is therefore 0 (trust no X-Forwarded-For; key on the socket peer);
-// a deployment behind N proxies sets UTXO_TRACKER_TRUST_PROXY_HOPS=N.
+// Express selects req.ip from the right of X-Forwarded-For by this proxy depth.
+// A directly published tracker therefore defaults to 0 trusted hops.
 function resolveTrustProxyHops(raw) {
     const hops = intKnob('UTXO_TRACKER_TRUST_PROXY_HOPS', raw, { fallback: 0, min: 0 })
     if (hops <= MAX_TRUST_PROXY_HOPS) return hops
@@ -157,40 +165,25 @@ function resolveTrustProxyHops(raw) {
 }
 
 function installBaseMiddleware(app, config) {
-    // Ahead of every middleware below; rationale at installUnmatchedRouteLabel.
     config.installUnmatchedRouteLabel(app)
-    // Use Helmet to increase security
     app.use(helmet())
-    // The JSON body parser is NOT installed here: see createApp.
-    // CORS disabled by default. CORS_ORIGIN is a comma-separated ALLOWLIST, not a
-    // single origin: handing `cors` the raw string makes it echo that string
-    // verbatim to every caller, a multi-value header no browser accepts, so every
-    // listed origin is blocked while the header reads as configured. Parsing is
-    // what makes the list work; see src/server/cors_origin.js.
+    // The body parser is installed in createApp. Parse the CORS allowlist here.
+    // Passing the raw comma-separated string would produce an invalid response header.
     app.use(cors({ origin: parseCorsOrigin(config.CORS_ORIGIN) }))
-    // Trust exactly as many proxy hops as the deployment declares (default 0),
-    // so the rate limiter keys on an address the caller cannot choose; see
-    // resolveTrustProxyHops.
+    // Keep the limiter key independent of caller-written forwarding entries.
     const trustProxyHops = resolveTrustProxyHops(config.UTXO_TRACKER_TRUST_PROXY_HOPS)
     app.set('trust proxy', trustProxyHops)
-    // Per-IP rate limit on every route (REST reads + JSON-RPC). The REST read
-    // routes in src/api/routes.js carry no auth of their own, so anything that can reach the
-    // port could otherwise drive unbounded backing-DB work. Mirrors the per-IP
-    // limiter every peer service front-loads (explorer/hub/decoder/encoder);
-    // override the 500 rpm default with UTXO_TRACKER_RATE_LIMIT_RPM.
+    // Limit every REST and JSON-RPC route per IP. Trusted service peers retain
+    // the downstream concurrency caps but do not share one request budget.
     const rateLimitWindowMs = 60 * 1000
     const rateLimitRpm = resolveRateLimitRpm(config.UTXO_TRACKER_RATE_LIMIT_RPM)
     app.use(rateLimit({
         windowMs: rateLimitWindowMs,
         limit: rateLimitRpm,
+        skip: trustedPeerSkip(config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS),
         standardHeaders: true,
         legacyHeaders: false,
-        // With no trusted hop, an X-Forwarded-For header is caller noise that is
-        // ignored; skip the library's once-per-process warning about it.
         validate: { xForwardedForHeader: trustProxyHops > 0 },
-        // A bare `message` option sends the 429 and logs nothing, so a caller
-        // the limiter starves leaves no trace here; the handler sends the same
-        // body and logs a refusal count once per window.
         handler: limitedHandler({
             service: 'UTXO tracker',
             name: 'per-IP',
@@ -391,10 +384,11 @@ function createApp(config){
 
 //Start the tracker
 async function startApi(config){
+    config = resolveServicePeerConfig(config)
     const app = createApp(config)
     const tracker = appTrackers.get(app)
     const loops = appLoops.get(app)
     loops.launch(tracker)
     listen(app, tracker, loops, config)
 }
-module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, installBaseMiddleware, createLoopRecorder }
+module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, resolveTrustedPeers, resolveServicePeerConfig, installBaseMiddleware, createLoopRecorder }
