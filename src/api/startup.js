@@ -1,7 +1,6 @@
 /* Copyright © 2025-2026 Dankest, LLC; SPDX-License-Identifier: AGPL-3.0-or-later */
 'use strict'
 
-const net = require('node:net')
 const express = require('express')
 const helmet = require('helmet')
 const cors = require('cors')
@@ -138,28 +137,7 @@ function resolveRateLimitRpm(raw) {
 }
 
 function resolveTrustedPeers(raw) {
-    if (typeof raw !== 'string') return null
-    const peers = new net.BlockList()
-    let count = 0
-    for (const entry of raw.split(',').map((value) => value.trim()).filter(Boolean)) {
-        const [address, rawPrefix, extra] = entry.split('/')
-        const family = net.isIP(address)
-        const maxPrefix = family === 4 ? 32 : 128
-        const prefix = rawPrefix === undefined ? maxPrefix : (/^\d+$/.test(rawPrefix) ? Number(rawPrefix) : NaN)
-        if (!family || extra !== undefined || prefix < 1 || prefix > maxPrefix) {
-            logger.error("WARNING: UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS entry '" + entry + "' ignored")
-            continue
-        }
-        peers.addSubnet(address, prefix, family === 4 ? 'ipv4' : 'ipv6')
-        count++
-    }
-    if (count === 0) return null
-    return (ip) => {
-        const family = typeof ip === 'string' ? net.isIP(ip) : 0
-        if (!family) return false
-        const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
-        return !!(mapped && peers.check(mapped[1], 'ipv4')) || peers.check(ip, family === 4 ? 'ipv4' : 'ipv6')
-    }
+    return serviceConfig.resolveTrustedPeers(raw, (message) => logger.error(message))
 }
 
 function trustedPeerSkip(raw) {
