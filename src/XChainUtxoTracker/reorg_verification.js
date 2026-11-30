@@ -156,8 +156,8 @@ async function rollbackBudget(){
     // nominal per-chain undoBlocks, is what a restarted process can still
     // walk back.
     //
-    // Deriving the budget from the unseeded suffix at entry makes it
-    // restart-safe. undoBlocks stays
+    // Deriving the budget from the unseeded suffix at entry is restart-safe.
+    // undoBlocks stays
     // as the upper cap so lowering the XCHAIN_UNDO_BLOCKS_<COIN> override still
     // tightens the walk rather than being ignored. An empty window at entry
     // carries a budget of 0: the first hash DIVERGENCE the walk meets refuses
@@ -186,7 +186,6 @@ async function rollbackBudget(){
     const spentByEarlierPassesThisProcess = Math.min(spentBeforeEntry, this.reorgRollbacksThisProcess || 0)
     return { windowAtEntry, budget, watermarkAtEntry, heldBefore, spentBeforeEntry, spentByEarlierPassesThisProcess }
 }
-
 const SEEDED_UNDO_MARKER_KEY = Buffer.concat([pb(P_HINT_DEL), Buffer.alloc(32)])
 
 async function recoverableWindowDepth(){
@@ -204,7 +203,6 @@ async function recoverableWindowDepth(){
     const seededTipIndex = this.lastBlocks.indexOf(marker.subarray(0, 32).toString('hex'))
     return seededTipIndex < 0 ? this.lastBlocks.length : this.lastBlocks.length - seededTipIndex - 1
 }
-
 // Logs the committed tip the walk is about to compare against the node.
 function logCommittedTip(lastBlockIndex, lastBlockHash, lastBlock){
     logger.info("Last block index is "+lastBlockIndex)
