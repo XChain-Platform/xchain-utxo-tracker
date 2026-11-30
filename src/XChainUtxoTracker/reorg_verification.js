@@ -19,6 +19,8 @@
 const nodeUtil = require('node:util')
 const { REMOVE_SPENT, logger } = require('./constants.js')
 const XChainUtxoTracker = require('../XChainUtxoTracker.js')
+const { P_HINT_DEL } = require('../store/level_up_db/constants.js')
+const { pb } = require('../store/level_up_db/key_codec.js')
 const { RETRY_WALK, nodeBlockHashOrRetry } = require('./reorg_node_reads.js')
 const { withStoreCommit } = require('./store_commit_lock.js')
 const { withHistoryWrite } = require('../native_history/write_lock.js')
@@ -29,7 +31,7 @@ module.exports = {
         let blocksDeleted = []
         let retryCount = 0
 
-        const undoWindow = rollbackBudget.call(this)
+        const undoWindow = await rollbackBudget.call(this)
         const walk = { tip: nodeTipHeight }
 
         while (thereAreDifferences){
@@ -145,7 +147,7 @@ module.exports = {
 
 // The walk's budget and the undo-window accounting its refusals report,
 // fixed once at entry.
-function rollbackBudget(){
+async function rollbackBudget(){
     // ROLLBACK BUDGET. How far back this walk may go is bounded by the
     // spent-output recovery records (K/M), and those survive exactly for the
     // blocks the undo window still holds. The window is PERSISTED (the N
@@ -154,8 +156,8 @@ function rollbackBudget(){
     // nominal per-chain undoBlocks, is what a restarted process can still
     // walk back.
     //
-    // Deriving the budget from the window at entry makes it restart-safe: the
-    // window IS the durable record of what was already spent. undoBlocks stays
+    // Deriving the budget from the unseeded suffix at entry is restart-safe.
+    // undoBlocks stays
     // as the upper cap so lowering the XCHAIN_UNDO_BLOCKS_<COIN> override still
     // tightens the walk rather than being ignored. An empty window at entry
     // carries a budget of 0: the first hash DIVERGENCE the walk meets refuses
@@ -164,7 +166,7 @@ function rollbackBudget(){
     // whatever the gap, since height alone does not prove divergence; and a walk
     // that finds no divergence still returns normally for the call sites that
     // drive verifyReorg without maintaining a window at all.
-    const windowAtEntry = this.lastBlocks.length
+    const windowAtEntry = await recoverableWindowDepth.call(this)
     const budget = windowAtEntry > 0 ? Math.min(windowAtEntry, this.undoBlocks) : 0
     // What a previous process already spent out of this chain's window. Only
     // meaningful once the window is being maintained; reported so the halt
@@ -184,7 +186,23 @@ function rollbackBudget(){
     const spentByEarlierPassesThisProcess = Math.min(spentBeforeEntry, this.reorgRollbacksThisProcess || 0)
     return { windowAtEntry, budget, watermarkAtEntry, heldBefore, spentBeforeEntry, spentByEarlierPassesThisProcess }
 }
+const SEEDED_UNDO_MARKER_KEY = Buffer.concat([pb(P_HINT_DEL), Buffer.alloc(32)])
 
+async function recoverableWindowDepth(){
+    if (!this.db || !this.db.db || typeof this.db.db.get !== 'function') return this.lastBlocks.length
+    // The bulk pass stores its seeded N tip under an impossible zero-block M key.
+    // Entries after that tip are live, including valid no-spend blocks with no K/M rows.
+    let marker
+    try {
+        marker = await this.db.db.get(SEEDED_UNDO_MARKER_KEY)
+    } catch (err) {
+        if (err && (err.notFound || err.code === 'LEVEL_NOT_FOUND')) return this.lastBlocks.length
+        throw err
+    }
+    if (!Buffer.isBuffer(marker) || marker.length < 32) return this.lastBlocks.length
+    const seededTipIndex = this.lastBlocks.indexOf(marker.subarray(0, 32).toString('hex'))
+    return seededTipIndex < 0 ? this.lastBlocks.length : this.lastBlocks.length - seededTipIndex - 1
+}
 // Logs the committed tip the walk is about to compare against the node.
 function logCommittedTip(lastBlockIndex, lastBlockHash, lastBlock){
     logger.info("Last block index is "+lastBlockIndex)
