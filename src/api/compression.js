@@ -85,24 +85,6 @@ function invalidateSnapshotSidecar(taskId, destination) {
     }
 }
 
-function waitForChild(child, label) {
-    return new Promise((resolve, reject) => {
-        child.once('close', (code) => code === 0
-            ? resolve()
-            : reject(new Error(`${label} throwed an error with código ${code}`)))
-        child.once('error', (err) => reject(new Error(
-            `${label}${label === 'pigz' ? ' fail' : ' failed'} to init: ${err.message}`)))
-    })
-}
-
-function waitForOutput(outputStream) {
-    if (outputStream.writableFinished) return Promise.resolve()
-    return new Promise((resolve, reject) => {
-        outputStream.once('finish', resolve)
-        outputStream.once('error', (err) => reject(new Error(`snapshot write failed: ${err.message}`)))
-    })
-}
-
 async function compressToDestination(taskId, source, destination, totalBytes) {
     // A replacement truncates the archive as soon as its stream opens. Move any
     // prior sidecar out of the canonical location first, so a failed replacement
@@ -118,9 +100,16 @@ async function compressToDestination(taskId, source, destination, totalBytes) {
     ])
     const pigz = spawn('pigz', ['-C', JSON.stringify({"original_size":totalBytes.toString()})]) //-C add a comment to the final file, this will be the original size to calculate progress when decompressing
 
+    const outputStream = fs.createWriteStream(destination)
+    const pipelineDone = waitForPipeline([
+        [pigz, 'pigz', 'pigz fail to init'],
+        [pv, 'pv', 'pv failed to init'],
+        [tar, 'tar', 'tar failed to init'],
+    ], outputStream)
+    pv.stdin.on('error', handlePipelineWriteError)
+    pigz.stdin.on('error', handlePipelineWriteError)
     tar.stdout.pipe(pv.stdin)
     pv.stdout.pipe(pigz.stdin)
-    const outputStream = fs.createWriteStream(destination)
     pigz.stdout.pipe(outputStream)
 
     pv.stderr.on('data', (data) => {
@@ -133,12 +122,7 @@ async function compressToDestination(taskId, source, destination, totalBytes) {
         }
     })
 
-    await Promise.all([
-        waitForChild(tar, 'tar'),
-        waitForChild(pv, 'pv'),
-        waitForChild(pigz, 'pigz'),
-        waitForOutput(outputStream),
-    ])
+    await pipelineDone
     return finishSnapshot(outputStream, destination)
 }
 
@@ -272,7 +256,7 @@ function trackExtractionProgress(pv, taskId) {
     })
 }
 
-function waitForExtractionChild(child, label, initMessage, onFailure) {
+function waitForPipelineChild(child, label, initMessage, onFailure) {
     return new Promise((resolve) => {
         let settled = false
         const finish = (error) => {
@@ -286,28 +270,40 @@ function waitForExtractionChild(child, label, initMessage, onFailure) {
     })
 }
 
-async function waitForExtractionPipeline(processes) {
+function waitForPipelineOutput(outputStream, onFailure) {
+    return new Promise((resolve) => {
+        let settled = false
+        const finish = (error) => {
+            if (settled) return
+            settled = true
+            if (error) onFailure(null)
+            resolve({ child: null, error })
+        }
+        outputStream.once('finish', () => finish(null))
+        outputStream.once('error', (err) => finish(new Error(`snapshot write failed: ${err.message}`)))
+    })
+}
+
+async function waitForPipeline(specs, outputStream) {
     const terminated = new Set()
+    const children = specs.map(([child]) => child)
     const stopOthers = (failed) => {
-        for (const child of Object.values(processes)) {
+        for (const child of children) {
             if (child === failed || child.exitCode !== null || child.signalCode !== null) continue
             if (child.kill('SIGTERM')) terminated.add(child)
         }
     }
-    const specs = [
-        [processes.pigz, 'pigz', 'pigz fail to init'],
-        [processes.pv, 'pv', 'pv failed to init'],
-        [processes.tar, 'tar', 'tar failed to init'],
-    ]
-    const results = await Promise.all(specs.map((spec) => waitForExtractionChild(...spec, stopOthers)))
-    const failure = results.find(({ child, error }) => error && !terminated.has(child))
+    const waits = specs.map((spec) => waitForPipelineChild(...spec, stopOthers))
+    if (outputStream) waits.push(waitForPipelineOutput(outputStream, stopOthers))
+    const results = await Promise.all(waits)
+    const failure = results.find(({ child, error }) => error && (!child || !terminated.has(child)))
         || results.find(({ error }) => error)
     if (failure) throw failure.error
 }
 
-function handleExtractionPipeError(err) {
+function handlePipelineWriteError(err) {
     if (!err || err.code !== 'EPIPE') {
-        logger.error(`Extraction pipeline write failed: ${err && err.message ? err.message : String(err)}`)
+        logger.error(`Pipeline write failed: ${err && err.message ? err.message : String(err)}`)
     }
 }
 
@@ -323,8 +319,8 @@ async function extractArchive(taskId, source, destination, totalUncompressedByte
     const tar = spawn('tar', ['-x', '-f', '-', '-C', destination])
 
     // Connect the processes
-    pv.stdin.on('error', handleExtractionPipeError)
-    tar.stdin.on('error', handleExtractionPipeError)
+    pv.stdin.on('error', handlePipelineWriteError)
+    tar.stdin.on('error', handlePipelineWriteError)
     pigz.stdout.pipe(pv.stdin)
     pv.stdout.pipe(tar.stdin)
 
@@ -334,7 +330,11 @@ async function extractArchive(taskId, source, destination, totalUncompressedByte
     pigz.stderr.on('data', (data) => { logger.error(`Error from pigz: ${data}`) })
     tar.stderr.on('data', (data) => { logger.error(`Error from tar: ${data}`) })
 
-    await waitForExtractionPipeline({ pigz, pv, tar })
+    await waitForPipeline([
+        [pigz, 'pigz', 'pigz fail to init'],
+        [pv, 'pv', 'pv failed to init'],
+        [tar, 'tar', 'tar failed to init'],
+    ])
     // Confirm that archive members landed as a usable store at its root.
     assertExtractedStoreOrThrow(destination)
     logger.info(`Extraction completed. Dir "${destination}".`)

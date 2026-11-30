@@ -360,6 +360,7 @@ if (require.main === module) {
                 UTXO_TRACKER_TRUST_PROXY_HOPS: cfg.UTXO_TRACKER_TRUST_PROXY_HOPS,
                 UTXO_TRACKER_MAX_CONCURRENT_PROBES: cfg.UTXO_TRACKER_MAX_CONCURRENT_PROBES,
                 UTXO_TRACKER_MAX_CONCURRENT_REQUESTS: cfg.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS,
+                UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES: cfg.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
                 COIN: cfg.COIN,
                 keyEquals, launchTracker, installUnmatchedRouteLabel
             })

@@ -49,6 +49,11 @@ describe('Security: global in-flight concurrency cap', function () {
             expect(startupSource).to.match(/app\.use\(probeGate\)/);
         });
 
+        it('forwards the in-flight body byte budget from the service config', function () {
+            expect(entrySource).to.match(
+                /UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES:\s*cfg\.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES/);
+        });
+
         it('classifies probes over the same set Express routes to /status', function () {
             // The two gates share one predicate as exact complements, so a
             // predicate narrower than the route splits admitting from holding

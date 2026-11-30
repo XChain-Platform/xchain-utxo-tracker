@@ -198,7 +198,8 @@ function installConcurrencyGates(app, config) {
 
 function installBodyByteGate(app, config) {
     const limit = intKnob('UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES', config.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
-        { fallback: DEFAULT_IN_FLIGHT_BODY_BYTES, min: 1 })
+        { fallback: DEFAULT_IN_FLIGHT_BODY_BYTES, min: JSON_BODY_LIMIT_BYTES,
+            warnSuffix: 'A smaller budget cannot admit one non-empty request body.' })
     const gate = concurrencyGate.createBodyByteGate({
         limit,
         maxBodyBytes: JSON_BODY_LIMIT_BYTES
