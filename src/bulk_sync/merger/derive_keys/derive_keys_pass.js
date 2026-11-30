@@ -36,6 +36,7 @@ const {
 const { writeScriptCandidates,
         deriveScriptKeys }      = require('./derive_keys_pass_scripts.js')
 const { deriveSpendKeys }      = require('./derive_keys_pass_spends.js')
+const { P_HINT_DEL }           = require('../../../store/level_up_db/constants.js')
 
 // T.dat carries the block height after the key so the sort orders colliding
 // txids by block and the loader's later put (the higher block) wins the slot;
@@ -94,7 +95,6 @@ async function deriveKeys(opts) {
     const { onProgress } = ctx
 
     const stats = {}
-
     clearPriorDeriveOutputs(ctx.outDir, [...Object.keys(LAYOUT), ...Object.keys(TX_INDEX_LAYOUT)])
     const { lastHeight, lastBlockHash, txIndexRaw } = await deriveBlockKeys(ctx, stats)
     await deriveOutputKeys(ctx, stats)
@@ -108,7 +108,6 @@ async function deriveKeys(opts) {
     onProgress({ phase: 'done', stats })
     return { stats, layout: LAYOUT }
 }
-
 // Reads every option deriveKeys takes and applies its defaults. The undo window
 // resolves (and throws for a chain the registry does not name) before the
 // record-width and required-path checks; both directories exist on return.
@@ -140,7 +139,6 @@ function resolveDeriveOptions(opts) {
     }
     ensureDir(outDir)
     ensureDir(tmpDir)
-
     return {
         metaPath, outputsPath, liveUtxosPath, spendsByPrevPath, outDir, tmpDir,
         ramBudgetBytes, undoBlocks, removeSpent, txIndex, onProgress,
@@ -153,7 +151,6 @@ function resolveDeriveOptions(opts) {
 // the L markers read.
 async function deriveBlockKeys(ctx, stats) {
     const { metaPath, outDir, tmpDir, ramBudgetBytes, onProgress } = ctx
-
     // Phase 1: meta → B-raw, T-raw, N-raw, capture last block
     onProgress({ phase: 'meta-start' })
     const meta = new MetaReader(metaPath)
@@ -164,7 +161,6 @@ async function deriveBlockKeys(ctx, stats) {
 
     const txIndexRaw = ctx.txIndex ? openTxIndexRaw(ctx, meta.lastHeight) : null
     const { bRaw, tRaw, nWindow, lastHeight, lastBlockHash } = scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw)
-
     // Write N raw (at most `undoBlocks` entries).
     {
         const nRaw = new FlatWriter(nRawPath, LAYOUT.N.recordSize)
@@ -177,10 +173,10 @@ async function deriveBlockKeys(ctx, stats) {
         nRaw.close()
     }
 
-    stats.blocks = bRaw.count
+    stats.blocks = bRaw.count - (lastBlockHash ? 1 : 0)
     stats.T      = tRaw ? tRaw.count : 0
     stats.N      = nWindow.length
-    stats.B      = bRaw.count
+    stats.B      = stats.blocks
     onProgress({ phase: 'meta-done', ...stats })
 
     // Phase 2: sort B, T, N by key
@@ -241,6 +237,11 @@ function scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw) {
             lastHeight    = blk.height
             lastBlockHash = Buffer.from(blk.blockHash)
         }
+        // The zero-block M key identifies the bulk-seeded N tip after loading.
+        if (lastBlockHash) bRaw.write((buf, off) => {
+            buf[off] = P_HINT_DEL; buf.fill(0, off + 1, off + 33)
+            lastBlockHash.copy(buf, off + 33); buf.fill(0, off + 65, off + LAYOUT.B.recordSize)
+        })
     } finally {
         meta.close()
         bRaw.close()
@@ -251,7 +252,6 @@ function scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw) {
     }
     return { bRaw, tRaw, nWindow, lastHeight, lastBlockHash }
 }
-
 function openTxIndexRaw(ctx, lastHeight) {
     const { tmpDir } = ctx
     const raw = {}

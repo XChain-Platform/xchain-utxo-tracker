@@ -330,3 +330,87 @@ describe('resolveUndoBlocks env-override validation (item 7714)', function () {
     expect(resolveUndoBlocks('dogecoin-mainnet', 30)).to.equal(30);
   });
 });
+
+describe('verifyReorg bulk-seeded undo window', function () {
+  function levelNotFound() {
+    const err = new Error('Key not found in database');
+    err.notFound = true;
+    err.code = 'LEVEL_NOT_FOUND';
+    return err;
+  }
+
+  it('refuses a divergence in seeded N entries before any rollback mutation', async function () {
+    const XChainUtxoTracker = require('../../src/XChainUtxoTracker');
+    const tracker = new XChainUtxoTracker(
+      'bitcoin-regtest', '127.0.0.1', '18443', 'user', 'pass', 'seeded-window', false
+    );
+    const seeded = ['01', '02', '03'].map((byte) => byte.repeat(32));
+    const seedMarkerKey = Buffer.concat([Buffer.from('M'), Buffer.alloc(32)]);
+    tracker.undoBlocks = seeded.length;
+    tracker.undoWindowWatermark = seeded.length;
+    tracker.lastBlocks = seeded.slice();
+    tracker.connector = { getBlockHash: async () => 'ff'.repeat(32) };
+
+    let mutationCount = 0;
+    tracker.db = {
+      db: {
+        get: async (key) => {
+          if (key.equals(seedMarkerKey)) return Buffer.concat([Buffer.from(seeded[2], 'hex'), Buffer.alloc(8)]);
+          throw levelNotFound();
+        }
+      },
+      getLastBlockHeight: async () => 102,
+      getLastBlockHash: async () => seeded[2],
+      getBlock: async () => ({ h: 102, ph: seeded[1] }),
+      beginTransaction: async () => { mutationCount++; },
+      deleteBlock: async () => { mutationCount++; }
+    };
+
+    let err;
+    try {
+      await tracker.verifyReorg();
+    } catch (e) {
+      err = e;
+    }
+
+    expect(err).to.be.an('error');
+    expect(err.message).to.match(/undo window is EMPTY at entry/);
+    expect(XChainUtxoTracker.isUnrecoverableReorg(err)).to.equal(true);
+    expect(mutationCount).to.equal(0);
+  });
+
+  it('keeps the existing rollback budget when the seed marker is absent', async function () {
+    const XChainUtxoTracker = require('../../src/XChainUtxoTracker');
+    const tracker = new XChainUtxoTracker(
+      'bitcoin-regtest', '127.0.0.1', '18443', 'user', 'pass', 'unmarked-window', false
+    );
+    const blocks = ['01', '02', '03'].map((byte) => byte.repeat(32));
+    let height = 102;
+    let hash = blocks[2];
+    let mutationCount = 0;
+    tracker.undoBlocks = blocks.length;
+    tracker.undoWindowWatermark = blocks.length;
+    tracker.lastBlocks = blocks.slice();
+    tracker.connector = { getBlockHash: async (index) => index === 102 ? 'ff'.repeat(32) : blocks[1] };
+    tracker.removeFromLastBlocks = async () => { tracker.lastBlocks.pop(); };
+
+    tracker.db = {
+      db: { get: async () => { throw levelNotFound(); } },
+      getLastBlockHeight: async () => height,
+      getLastBlockHash: async () => hash,
+      getBlock: async () => hash === blocks[2] ? { h: 102, ph: blocks[1] } : { h: 101, ph: blocks[0] },
+      beginTransaction: async () => { mutationCount++; },
+      removeOutputScriptsInBlock: async () => {},
+      processDeletedOutputs: async () => {},
+      removeCreatedOutputsInBlock: async () => {},
+      removeHistoryInBlock: async () => {},
+      deleteBlock: async () => {},
+      setLastBlockHash: async (next) => { hash = next; },
+      setLastBlockHeight: async (next) => { height = next; },
+      endTransaction: async () => {}
+    };
+
+    expect(await tracker.verifyReorg()).to.equal(true);
+    expect(mutationCount).to.equal(1);
+  });
+});
