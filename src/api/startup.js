@@ -48,22 +48,9 @@ async function getInfo(tracker, address){
     return await tracker.getBalanceInfo(address)
 }
 
-// Per-query freshness surface. UTXO/balance results are
-// served from the last COMMITTED height, which can lag the node tip during
-// catch-up or a reorg, so a caller (e.g. the encoder selecting inputs) can
-// otherwise pick a UTXO from a view that is already stale without any signal
-// on the response itself. Report the committed height, the cached node tip,
-// the lag between them, and the synced verdict so callers can gate.
-// Derived from a single LevelDB read plus the node tip the poll loop already
-// caches, so it adds no per-query RPC. lag is null when nothing is indexed
-// yet or the node tip is not yet known; callers must treat null as "unknown,
-// do not assume fresh", never as lag 0.
-// Also carries mempool_ready (block sync AND mempool reconvergence, the same
-// pair REST gates X-Mempool-Ready on) and, while halted, the halt marker, so
-// an RPC caller gates on the same facts a REST caller can. A caller that has
-// already read the committed height (GET /status) passes it in to skip the
-// second LevelDB read. A get_utxos page also passes readAt, the tip hash and
-// reorg count read under the store lock with its rows.
+// Freshness must expose the committed view and lag so callers can reject stale or unknown input selections.
+// Null lag means unknown, never zero; mempool readiness and halt state must match the REST gates.
+// Callers may pass committed height or locked page metadata to avoid rereads without losing snapshot identity.
 async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
     let committedHeight = -1
     if (typeof knownCommittedHeight === 'number') committedHeight = knownCommittedHeight
@@ -78,28 +65,16 @@ async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
         haltedHeight: tracker.haltedHeight,
         nodeHeightStale: isNodeRpcStale({ lastNodeRpcOkAt: tracker.lastNodeRpcOkAt })
     })
-    // Non-null ({node_height, stored_height, since}) while the sync loop is waiting
-    // out a node in initial block download whose tip is below our committed tip:
-    // the tracker is deliberately not advancing and is not stalled. Read through a
-    // guard so a probe answered before the tracker exists still returns a payload.
+    // Non-null while initial block download leaves the node below our committed tip.
+    // Guard access so probes answered before tracker creation still return a payload.
     freshness.node_catching_up = (tracker && tracker.nodeCatchingUp) || null
-    // Whether the coin node is answering this tracker at all, and since when it
-    // stopped. Reported, never gated on, for the reason node_height_stale is: a
-    // restart cannot fix an upstream outage. A tracker whose node has NEVER answered
-    // is otherwise indistinguishable here from a healthy one.
+    // Report whether and since when the coin node is unreachable, but never gate on it.
+    // A restart cannot fix an upstream outage, including a node that never answered.
     const reach = nodeReachabilityFields(tracker)
     freshness.node_last_ok_at = reach.node_last_ok_at
     freshness.node_unreachable = reach.node_unreachable
-    // The lifetime rollback counter, the same field get_sync_status publishes.
-    // It is here because every get_utxos PAGE carries this object as its `sync`
-    // sibling, and a paginating consumer compares consecutive pages to prove
-    // they describe one snapshot. Height alone cannot: a rewind that re-applies
-    // to the SAME height leaves tracker_height, lag and synced identical on both
-    // pages while an early page's outpoint is already orphaned, so the consumer's
-    // counter comparison (xchain-encoder/src/build/utxo_tracker.js snapshotDivergence)
-    // was written against a field the producer never sent and could never fire.
-    // Published as a number so a page that omits it still reads as an older
-    // tracker rather than as a moved counter.
+    // Every get_utxos page must expose the numeric rollback counter so consumers detect same-height snapshot changes.
+    // Omission must remain distinguishable as an older tracker rather than a moved counter.
     freshness.reorg_count = (tracker && typeof tracker.reorgCount === 'number')
         ? tracker.reorgCount : undefined
     // A page's own count, read with its rows, wins over the live one a later rollback could move.
@@ -112,10 +87,8 @@ async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
     return freshness
 }
 
-// Stamp the freshness fields onto a REST response as headers, leaving the
-// existing body shape untouched (additive, backward-compatible). X-Sync-Lag
-// is omitted entirely when lag is unknown (null) rather than sent as a
-// misleading 0.
+// Add freshness headers without changing the response body.
+// Omit X-Sync-Lag when lag is unknown instead of reporting a misleading zero.
 async function setFreshnessHeaders(tracker, res, knownCommittedHeight, readAt){
     const f = await getFreshnessMeta(tracker, knownCommittedHeight, readAt)
     res.set('X-Tracker-Height', String(f.tracker_height))
@@ -196,33 +169,13 @@ function installBaseMiddleware(app, config) {
     }))
 }
 
-// Global in-flight concurrency cap. The per-IP limiter in installBaseMiddleware
-// keys on the client IP, so a stampede spread across thousands of distinct IPs never
-// trips it while still driving unbounded concurrent LevelDB scans (an
-// /utxos/:address read walks the address index). This caps how many
-// requests are being served at any instant across ALL callers and sheds
-// the excess with an immediate 429 instead of queueing it behind an
-// already-saturated store. Override with
-// UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; 0 disables the cap.
-//
-// GET /status is the readiness probe Docker and the monitors poll, so it
-// must stay answerable while the main gate sheds: a tracker that 429s its
-// own healthcheck gets restarted instead of being allowed to shed. It gets
-// a small private reserve rather than a blanket exemption, because it still
-// does a LevelDB read and an uncapped exempt route is just where the
-// stampede would move next.
+// Cap concurrent store scans globally because per-IP limiting cannot stop distributed load; shed excess immediately.
+// UTXO_TRACKER_MAX_CONCURRENT_REQUESTS overrides the cap, and zero disables it.
+// Keep /status in a bounded private reserve so readiness survives shedding without uncapped database work.
 function installConcurrencyGates(app, config) {
-    // Must match exactly the set Express routes to the `/status` handler in
-    // src/api/sync_status.js. Under the default routing options the app runs
-    // with, a bare `app.get` also answers HEAD, a trailing slash, and any letter
-    // case, so a stricter predicate here admits those variants on the MAIN gate while the handler
-    // is wrapped in probeGate.hold(): hold() finds no slot under its own gate's
-    // key, degrades to a pass-through, and the main slot is freed by the socket
-    // 'close' leg while the LevelDB read is still running (item 7712). Same
-    // root cause, second symptom: a HEAD healthcheck charged to the 100-slot
-    // main cap can be shed with 429, which is the restart thrash the reserve
-    // exists to prevent. Changing this route, adding a /status alias, or
-    // enabling strict/case-sensitive routing means changing both sites.
+    // Probe detection must match Express routing: GET or HEAD, optional trailing slash, and case-insensitive /status.
+    // A stricter predicate can enter both gates, release the main slot early, and shed readiness traffic.
+    // Route aliases or strict or case-sensitive routing must update this predicate with the handler.
     const probePath = /^\/status\/?$/i
     const isProbe = (req) => (req.method === 'GET' || req.method === 'HEAD') && probePath.test(req.path)
     const busyBody = { error: 'Server busy, retry shortly', code: 'SERVER_BUSY' }
@@ -253,13 +206,8 @@ function installBodyByteGate(app, config) {
     app.use(gate)
 }
 
-// Prometheus /metrics plus a structured log shim, both DEFAULT OFF.
-// Nothing is registered and no timer starts unless METRICS_ENABLED (and, for
-// log shipping, LOG_SHIP_ENABLED + LOG_SHIP_URL) are set. Wired AFTER the
-// rate limiter and concurrency gates on purpose: an enabled scrape endpoint
-// sheds like every other route. The request-timing middleware hoists itself
-// to the front of the stack so it still measures every request, including the
-// middleware wired before it. See src/observability/README.md.
+// Metrics and log shipping remain opt-in, and the scrape endpoint must stay behind rate and concurrency gates.
+// Request timing hoists to the front so it includes middleware installed earlier.
 function installMetrics(app, tracker, config, gates) {
     let trackerVersion = ''
     try { trackerVersion = require('../../package.json').version } catch { /* version label is cosmetic */ }
@@ -267,22 +215,13 @@ function installMetrics(app, tracker, config, gates) {
         service: 'xchain-utxo-tracker', version: trackerVersion,
         coin: config.COIN || '', network: config.NETWORK || ''
     })
-    // Sync-freshness heartbeat. Commit recency, halt state and reorg counters
-    // live in get_sync_status / GET /status only, so a wedged or halted tracker
-    // leaves no trace on the scrape and is undetectable if that polling rail
-    // itself regresses. Registration is unconditional: the registry is always
-    // built and only the /metrics route is gated, so the series exist even where
-    // METRICS_ENABLED is off; their values come from a scrape-time collector, so
-    // they are sampled only once something scrapes. See
-    // src/server/utxo_tracker_metrics.js.
+    // Always register scrape-time commit recency, halt, and reorg metrics so status-poll failures cannot hide them.
+    // Only /metrics exposure is gated; collection occurs when something scrapes.
     installUtxoTrackerMetrics(observability, tracker, gates)
 }
 
-// Last middleware: body-parser failures (bad JSON, oversize body) and router
-// param-decode failures (bad percent-escape) carry a 4xx status and would
-// otherwise reach Express's default handler, which renders an HTML page with the
-// stack and filesystem paths when NODE_ENV is unset. Answer every error with a
-// bounded JSON body instead; client faults are not logged at error level.
+// Last middleware must replace Express error pages, which can expose stacks and paths, with bounded JSON.
+// Preserve parser and route-decode 4xx responses without logging client faults at error level.
 function installErrorHandler(app) {
     // Express identifies an error handler by its four-argument arity.
     // eslint-disable-next-line no-unused-vars
@@ -303,10 +242,8 @@ function installErrorHandler(app) {
     })
 }
 
-// Records the block loop each launch starts. The admin RPCs relaunch the loop and
-// drop the promise they get back, so the shutdown drain reads the current one from
-// here. Once shutdown has begun a relaunch is refused, since a loop started then
-// would run on past the stores the drain is about to close.
+// Track the loop replaced by admin relaunches so shutdown drains the current promise.
+// Refuse relaunch after shutdown starts so no loop outlives the stores being closed.
 function createLoopRecorder(launchTracker) {
     const recorder = { current: undefined, closing: false }
     recorder.launch = typeof launchTracker !== 'function' ? launchTracker : (tracker) => {
