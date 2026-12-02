@@ -5,6 +5,7 @@ const XChainUtxoTracker = require('../XChainUtxoTracker')
 const { randomUUID } = require('crypto')
 const { handleBootstrapFailure, handleRestoreFailure } = require('../bootstrap/bootstrap_recovery.js')
 const { getLogger } = require('../observability')
+const { exitAfterFlush } = require('../server/exit_flush.js')
 const { compressDirPigz, decompressPigz, tasks } = require('./compression.js')
 const { sendAddressError, safeBootstrapFilename } = require('./errors.js')
 const { deriveHealthStatus, get_sync_status, registerStatusRoute } = require('./sync_status.js')
@@ -288,7 +289,7 @@ const jsonRpcController = {
                 }).catch(error => {
                     guard.busy = false
                     handleRestoreFailure({ tasks, taskId, error,
-                        failLoud: () => process.exit(1),
+                        failLoud: () => exitAfterFlush(1),
                         relaunch: () => launchTracker(tracker) })
                 })
                 return {"task_id":taskId}

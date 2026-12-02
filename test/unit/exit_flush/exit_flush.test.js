@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { expect } = require('chai');
 const { createLogShipper } = require('../../../src/observability/logShipper');
+const { handleRestoreFailure } = require('../../../src/bootstrap/bootstrap_recovery');
 const { registerLogFlush, shipperFlusher, flushLogs, exitAfterFlush } = require('../../../src/server/exit_flush');
 const { createShutdown } = require('../../../src/server/shutdown');
 
@@ -120,9 +121,7 @@ describe('exit flush', function () {
     registerFailedFlushTests();
 });
 
-describe('exit flush wiring', function () {
-    resetFlush();
-
+function registerShutdownWiringTests() {
     it('carries the shutdown handler\'s own closing line to the collector', async function () {
         const bodies = [];
         const shipper = makeShipper(async (body) => { bodies.push(body); });
@@ -156,6 +155,30 @@ describe('exit flush wiring', function () {
             expect(codes).to.deep.equal([1]);
         } finally { clock.restore(); }
     });
+}
+
+function registerExitPathWiringTests() {
+    it('ships a fatal post-wipe restore line before exiting', async function () {
+        const bodies = [];
+        const events = [];
+        const shipper = makeShipper(async (body) => { bodies.push(body); events.push('ship'); });
+        registerLogFlush(shipperFlusher(shipper));
+        const exited = new Promise((resolve) => {
+            handleRestoreFailure({
+                tasks: { restore: { progress: 0 } }, taskId: 'restore', error: new Error('broken store'),
+                log: (...parts) => shipper.error(parts.map(String).join(' ')),
+                failLoud: () => exitAfterFlush(1, {
+                    exit: (code) => { events.push('exit ' + code); resolve(code); }
+                })
+            });
+        });
+
+        expect(await exited).to.equal(1);
+        expect(events).to.deep.equal(['ship', 'exit 1']);
+        expect(bodies.join('')).to.include('[fatal] Bootstrap restore failed AFTER /data was wiped');
+        const routes = fs.readFileSync(path.join(__dirname, '../../../src/api/routes.js'), 'utf8');
+        expect(routes).to.match(/failLoud: \(\) => exitAfterFlush\(1\)/);
+    });
 
     it('is the exit path of the entry point and of the steady-state drain', function () {
         const entry = fs.readFileSync(path.join(__dirname, '../../../src/api.js'), 'utf8');
@@ -167,4 +190,10 @@ describe('exit flush wiring', function () {
         expect(startup).to.match(/exit: \(code, remainingMs, shouldExit\) => exitAfterFlush\(code, \{ timeoutMs: remainingMs, shouldExit \}\)/);
         expect(startup).to.match(/forceExit: \(code\) => process\.exit\(code\)/);
     });
+}
+
+describe('exit flush wiring', function () {
+    resetFlush();
+    registerShutdownWiringTests();
+    registerExitPathWiringTests();
 });

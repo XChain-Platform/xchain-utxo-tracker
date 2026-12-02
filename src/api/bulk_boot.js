@@ -20,8 +20,8 @@
  * killed by the container runtime, the next boot sees the partial target as
  * empty and the loader then refuses to overlay it. This controller lets the
  * API entry point own the child process tree and restore an interrupted target
- * to the empty state. A work directory that lives outside the target survives
- * the stop; one nested inside the target is removed with it.
+ * to the empty state. The cleanup removes the target's contents while keeping
+ * a nested resumable work directory and the target mount point itself.
  *
  ********************************************************************/
 
@@ -70,17 +70,34 @@ function isInside(parent, child){
 
 // The removal is asynchronous so the shutdown hard-exit timer can still fire
 // while a large store is being deleted.
-function removeTarget(dbPath){
-    return fs.promises.rm(dbPath, { recursive: true, force: true })
+async function removeTargetContents(dbPath, workDir){
+    const target = path.resolve(dbPath)
+    const nestedWork = workDir && isInside(target, workDir)
+        ? path.relative(target, workDir).split(path.sep)[0]
+        : null
+    let entries
+    try {
+        entries = await fs.promises.readdir(target)
+    } catch (err) {
+        if (err && err.code === 'ENOENT') return
+        throw err
+    }
+    await Promise.all(entries
+        .filter((entry) => entry !== nestedWork)
+        .map((entry) => fs.promises.rm(path.join(target, entry), { recursive: true, force: true })))
 }
 
 function interruptedTargetNote(state){
-    if (!state.workDir) return `removed interrupted target ${state.dbPath}`
+    if (!state.workDir) return `removed interrupted target contents from ${state.dbPath}`
     if (isInside(state.dbPath, state.workDir)) {
-        return `removed interrupted target ${state.dbPath}, including the work directory ${state.workDir}; ` +
+        return `removed interrupted target contents from ${state.dbPath}; ` +
+            `resumable work files retained in ${state.workDir}`
+    }
+    if (path.resolve(state.dbPath) === state.workDir) {
+        return `removed interrupted target contents from ${state.dbPath}, including the work directory contents; ` +
             'the next boot starts the bulk sync over'
     }
-    return `removed interrupted target ${state.dbPath}; resumable work files retained in ${state.workDir}`
+    return `removed interrupted target contents from ${state.dbPath}; resumable work files retained in ${state.workDir}`
 }
 
 function pause(ms){
@@ -182,12 +199,13 @@ function stopBulkBoot(state){
  */
 function createBulkBoot({ dbPath, workDir, signalChild, waitForProcessGroup, removeDb, log } = {}){
     assertSafeDbPath(dbPath)
+    const resolvedWorkDir = typeof workDir === 'string' && path.isAbsolute(workDir) ? path.resolve(workDir) : null
     const state = {
         dbPath,
-        workDir: typeof workDir === 'string' && path.isAbsolute(workDir) ? path.resolve(workDir) : null,
+        workDir: resolvedWorkDir,
         signal: signalChild || defaultSignalChild,
         waitForGroup: waitForProcessGroup || waitForProcessGroupExit,
-        cleanup: removeDb || (() => removeTarget(dbPath)),
+        cleanup: removeDb || (() => removeTargetContents(dbPath, resolvedWorkDir)),
         logger: log || console,
         active: null,
         stopping: false,

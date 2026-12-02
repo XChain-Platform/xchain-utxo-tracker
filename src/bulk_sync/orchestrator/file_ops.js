@@ -17,6 +17,7 @@
 const fs             = require('fs')
 const path           = require('path')
 const { OUTPUTS_RECORD_SIZE, MAGIC_OUTPUTS, MAGIC_SPENDS, MAGIC_META } = require('../writers.js')
+const { readPhaseMarker } = require('./phase_markers.js')
 
 // helpers
 
@@ -211,23 +212,33 @@ function hasCurrentParseMagic(filePath) {
 }
 
 /**
- * The orchestrator flags that resume a work dir: --skip-parse when parsed/ holds
- * current-format worker output. Output in an older format (8-byte txid fields)
- * cannot be merged and the dumps it came from are gone, so the work dir is
- * cleared instead and the run starts over from the dump.
+ * Choose a resume flag only after a phase completion marker proves which
+ * durable inputs exist. Work dirs from older versions have no markers and are
+ * cleared so partial dumps or parses cannot be mistaken for completed phases.
  */
 function resumeArgsForWorkDir(workDir, log = console.log) {
     const parsedDir = path.join(workDir, 'parsed')
     const files = fs.existsSync(parsedDir) ? fs.readdirSync(parsedDir).filter(f => f.endsWith('.dat')) : []
-    if (files.length === 0) return []
     const stale = files.find(f => !hasCurrentParseMagic(path.join(parsedDir, f)))
     if (stale) {
         log(`[bulk-sync] ${stale} in parsed/ is from an older bulk-sync format; clearing ${workDir} and starting over`)
         fs.rmSync(workDir, { recursive: true, force: true })
         return []
     }
-    log('[bulk-sync] detected existing parsed/ - adding --skip-parse')
-    return ['--skip-parse']
+    if (files.length > 0 && readPhaseMarker(parsedDir, 'parse')) {
+        log('[bulk-sync] detected completed parsed/ - adding --skip-parse')
+        return ['--skip-parse']
+    }
+    const dumpsDir = path.join(workDir, 'dumps')
+    if (readPhaseMarker(dumpsDir, 'dump')) {
+        log('[bulk-sync] detected completed dumps/ - adding --skip-dump')
+        return ['--skip-dump']
+    }
+    if (fs.existsSync(workDir)) {
+        log(`[bulk-sync] no valid phase completion marker in ${workDir}; clearing it and starting over`)
+        fs.rmSync(workDir, { recursive: true, force: true })
+    }
+    return []
 }
 
 /**

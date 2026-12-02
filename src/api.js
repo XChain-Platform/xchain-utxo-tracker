@@ -262,7 +262,7 @@ function runBulkSyncOrchestrator(boot) {
         '--batch-size', String(BULK_SYNC_BATCH_SIZE),
     ]
 
-    // Resume support: if parsed/ already has worker output, skip dump+parse.
+    // Resume only from a dump or parse phase that wrote its completion marker.
     args.push(...resumeArgsForWorkDir(BULK_SYNC_WORK_DIR))
 
     console.log('[bulk-sync] spawning orchestrator:', ['node', ...args].join(' '))

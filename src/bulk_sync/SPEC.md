@@ -77,9 +77,14 @@ field on the whole txid (store layout 2) and two transactions that share an 8-by
 must never meet on a join or a key. The merge refuses a format-1 stream
 (`assertCurrentParseFormat` in `orchestrator/file_ops.js`, and `deriveKeys` refuses any
 outputs width but 113), and `api.js` clears a work dir whose `parsed/` holds format-1
-files instead of resuming it with `--skip-parse`. The `.xdmp` dumps are unchanged, so a
-dump re-parsed by a current worker yields format 2. The coinbase fact is re-derived from
-the block bytes at parse time (the generation tx's single 0xFFFFFFFF-index input).
+files instead of resuming it with `--skip-parse`. Resume requires an atomic completion
+marker: a complete dump resumes with `--skip-dump`, while a complete parse resumes with
+`--skip-parse`. An unmarked work directory is cleared, so a partial dump or parse cannot
+be reused. The parse marker records the chain and merkle verification applied to its
+input; dump-free resume refuses a marker weaker than the current verification settings.
+The `.xdmp` dumps are unchanged, so a dump re-parsed by a current worker yields format 2.
+The coinbase fact is re-derived from the block bytes at parse time (the generation tx's
+single 0xFFFFFFFF-index input).
 
 ## Store layout 2 compatibility
 

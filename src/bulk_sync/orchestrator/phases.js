@@ -25,6 +25,7 @@ const { networkToCodes, validateConcatArtifact, parseDatHeader,
         writeSortedManifest, checkSortedManifest } = require('../merger/resume_manifest.js')
 const { OUTPUTS_KEY_SIZE, SPENDS_KEY_SIZE, BULK_SYNC_DIR } = require('./constants.js')
 const { concatFilesWithHeader, readOutputsRecordSize, assertCurrentParseFormat, findFiles } = require('./file_ops.js')
+const { dumpCompleteMarker, parseCompleteMarker, writePhaseMarker } = require('./phase_markers.js')
 
 // The orchestrator entry owns the process output (log) and the child spawn
 // that inherits its environment (runChild), and passes both to each phase.
@@ -49,11 +50,12 @@ async function phaseDump(args, dirs, { log, runChild }) {
     }
     await runChild(path.join(BULK_SYNC_DIR, 'dump.js'), dumpArgs)
     const xdmpFiles = findFiles(dirs.dumps, 'blocks-', '.xdmp')
+    writePhaseMarker(dirs.dumps, dumpCompleteMarker(args))
     log('DUMP', `done: ${xdmpFiles.length} .xdmp files`)
     return xdmpFiles
 }
 
-async function phaseParse(args, dirs, xdmpFiles, { log, runChild }) {
+async function phaseParse(args, dirs, xdmpFiles, verification, { log, runChild }) {
     const maxWorkers = args.workers || xdmpFiles.length
     log('PARSE', `parsing ${xdmpFiles.length} dumps with up to ${maxWorkers} parallel workers`)
 
@@ -69,6 +71,7 @@ async function phaseParse(args, dirs, xdmpFiles, { log, runChild }) {
     }
 
     log('PARSE', 'all workers done')
+    writePhaseMarker(dirs.parsed, parseCompleteMarker(args, verification))
 
     // Dumps are consumed only by parse. Keeping them through MERGE risks
     // ENOSPC because the sort phase needs hundreds of GB of scratch space.
