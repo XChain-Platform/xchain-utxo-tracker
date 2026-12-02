@@ -81,42 +81,13 @@ async function readBalanceInfo(address){
     let script = addressToScript(address, this.network)
     let scriptHash = createHash('sha256').update(script).digest('hex')
     const snapshot = await readCommittedSnapshot.call(this)
-
-    let confirmedBalance = 0n
-    let pendingBalance = 0n
-    let utxosConfirmed = 0
-    let utxosPending = 0
-    let totalReceived = 0n
-
     const { confirmedOutputs, mempoolOutputs } = await readBalanceOutputs.call(this, scriptHash)
-
-    // Outpoints already accounted from the confirmed store. A just-mined tx
-    // lives in both stores until the deferred mempool cleanup runs, so the
-    // mempool loop must skip any outpoint already counted here or the same
-    // coin is double-listed (inflating the reported balance).
-    const confirmedKeys = new Set()
-
-    for (let nextOutput of confirmedOutputs) {
-        // Same fail-loud guard as getUtxosAddress: an output whose txid is not
-        // 64 chars is a corrupt record. get_utxos already throws here; get_info
-        // must too, or a damaged DB silently returns balances while every spend
-        // path errors.
-        let txid = requireFullTxid(nextOutput)
-
-        confirmedKeys.add(txid + ':' + nextOutput.vout)
-
-        let amount = BigInt(nextOutput.value)
-
-        // Note: with REMOVE_SPENT=true, totalReceived only reflects currently unspent confirmed outputs
-        totalReceived += amount
-
-        // getInput keys on the full txid, matching insertInput.
-        let mempoolInput = await this.mempoolDb.getInput(txid, nextOutput.vout)
-        // Confirmed output being spent in the mempool: counts as confirmed but pending out
-        if (mempoolInput != null) pendingBalance -= amount
-        confirmedBalance += amount
-        utxosConfirmed++
-    }
+    // Use the committed snapshot until the live node tip has completed its first read.
+    const maturityTip = this.blockchainInfoLastBlock >= 0
+        ? this.blockchainInfoLastBlock
+        : snapshot.committedHeight
+    const confirmed = await readConfirmedBalance.call(this, confirmedOutputs, maturityTip)
+    let utxosPending = 0
 
     for (let nextOutput of mempoolOutputs) {
         // See the confirmed-output loop above: a txid that is not 64 chars is a
@@ -125,17 +96,47 @@ async function readBalanceInfo(address){
 
         // Skip an outpoint already counted from the confirmed store (just-mined
         // tx still present in both stores during the cleanup window).
-        if (confirmedKeys.has(txid + ':' + nextOutput.vout)) continue
+        if (confirmed.confirmedKeys.has(txid + ':' + nextOutput.vout)) continue
 
         let mempoolInput = await this.mempoolDb.getInput(txid, nextOutput.vout)
         if (mempoolInput == null) {
-            pendingBalance += BigInt(nextOutput.value)
+            confirmed.pendingBalance += BigInt(nextOutput.value)
             utxosPending++
         }
     }
 
     snapshot.mempoolReconverged = this.mempoolReconverged === true
-    return withReadSnapshot(balanceInfoResult.call(this, address, { confirmedBalance, pendingBalance, totalReceived, utxosConfirmed, utxosPending }), snapshot)
+    return withReadSnapshot(balanceInfoResult.call(this, address, { ...confirmed, utxosPending }), snapshot)
+}
+
+// Collect confirmed balance fields and the outpoints the mempool scan must skip.
+async function readConfirmedBalance(confirmedOutputs, maturityTip){
+    const result = {
+        confirmedBalance: 0n,
+        pendingBalance: 0n,
+        totalReceived: 0n,
+        immatureBalance: 0n,
+        utxosConfirmed: 0,
+        confirmedKeys: new Set()
+    }
+    for (let nextOutput of confirmedOutputs) {
+        // Match getUtxosAddress's fail-loud guard for corrupt txids.
+        const txid = requireFullTxid(nextOutput)
+        result.confirmedKeys.add(txid + ':' + nextOutput.vout)
+        const amount = BigInt(nextOutput.value)
+        const confirmations = outputConfirmations(nextOutput, maturityTip)
+        if (confirmedOutputWithholding(nextOutput, confirmations, this.coinbaseMaturity) === 'immature'){
+            result.immatureBalance += amount
+        }
+        // Note: with REMOVE_SPENT=true, totalReceived only reflects currently unspent confirmed outputs
+        result.totalReceived += amount
+        // Count a confirmed output spent in the mempool as confirmed but pending out.
+        const mempoolInput = await this.mempoolDb.getInput(txid, nextOutput.vout)
+        if (mempoolInput != null) result.pendingBalance -= amount
+        result.confirmedBalance += amount
+        result.utxosConfirmed++
+    }
+    return result
 }
 
 // Load both stores in the same confirmed-then-mempool order used by get_info.
@@ -272,8 +273,19 @@ function nextPageCursor(confirmedOutputs, paged, pageLimit){
 
 // Adds the response entry for one confirmed output the mempool is not
 // spending, unless the output is withheld.
+function outputConfirmations(nextOutput, tipHeight){
+    return tipHeight - nextOutput.height + 1
+}
+
+function confirmedOutputWithholding(nextOutput, confirmations, coinbaseMaturity){
+    if (confirmations < 0) return 'negative'
+    if (nextOutput.coinbase && coinbaseMaturity > 0 && confirmations < coinbaseMaturity) return 'immature'
+    return null
+}
+
 function addServableConfirmedUtxo(results, nextOutput, txid, scriptPubKeyHex){
-    const confirmations = this.blockchainInfoLastBlock - nextOutput.height + 1
+    const confirmations = outputConfirmations(nextOutput, this.blockchainInfoLastBlock)
+    const withholding = confirmedOutputWithholding(nextOutput, confirmations, this.coinbaseMaturity)
 
     // Withhold an output whose count came out NEGATIVE. blockchainInfoLastBlock
     // is -1 both in the constructor and again at the top of every startTracking
@@ -286,7 +298,7 @@ function addServableConfirmedUtxo(results, nextOutput, txid, scriptPubKeyHex){
     // (`confirmations == 0`) and the pinned stale-tip behaviour in
     // test/boundary/confirmations.test.js, so only the value that would throw
     // is dropped.
-    if (confirmations < 0) return
+    if (withholding === 'negative') return
 
     // Withhold immature coinbase outputs: every node rejects a spend
     // of a coinbase output below coinbaseMaturity confirmations, so serving
@@ -295,7 +307,7 @@ function addServableConfirmedUtxo(results, nextOutput, txid, scriptPubKeyHex){
     // Legacy O-records carry coinbase=false and are unaffected. Coinbase
     // outputs only exist in the confirmed store, so no equivalent filter is
     // needed on the mempool loop below.
-    if (nextOutput.coinbase && this.coinbaseMaturity > 0 && confirmations < this.coinbaseMaturity) return
+    if (withholding === 'immature') return
 
     nextOutput.txid = txid
     nextOutput.confirmations = confirmations
@@ -346,14 +358,17 @@ function withReadSnapshot(target, { committedHeight, committedHash, reorgCount, 
 }
 
 // The get_info response body, balances as coin-denominated decimal strings.
-function balanceInfoResult(address, { confirmedBalance, pendingBalance, totalReceived, utxosConfirmed, utxosPending }){
+function balanceInfoResult(address, {
+    confirmedBalance, pendingBalance, totalReceived, immatureBalance, utxosConfirmed, utxosPending
+}){
     return {
         "address": address,
         "type": this.getAddressType(address, this.network),
         "balances": {
             "confirmed": satoshiToDecimalString(confirmedBalance),
             "pending": satoshiToDecimalString(pendingBalance),
-            "received": satoshiToDecimalString(totalReceived)
+            "received": satoshiToDecimalString(totalReceived),
+            "immature": satoshiToDecimalString(immatureBalance)
         },
         "utxos": {
             "confirmed": utxosConfirmed,
