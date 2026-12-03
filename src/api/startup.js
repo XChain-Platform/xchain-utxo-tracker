@@ -13,6 +13,7 @@ const { exitAfterFlush } = require('../server/exit_flush.js')
 const concurrencyGate = require('../server/concurrency_gate.js')
 const { parseCorsOrigin } = require('../server/cors_origin.js')
 const { limitedHandler } = require('../server/rate_limit_log.js')
+const { discoverBridgeGateways, normalizeIp } = require('../config/bridge_gateways.js')
 const { intKnob } = require('../config/env_int')
 const serviceConfig = require('../config')
 const memoryBudget = require('../store/memory_budget')
@@ -26,6 +27,7 @@ const appTrackers = new WeakMap()
 const appLoops = new WeakMap()
 const JSON_BODY_LIMIT_BYTES = 100 * 1024
 const DEFAULT_IN_FLIGHT_BODY_BYTES = 10 * 1024 * 1024
+const LOOPBACK_TRUSTED_PEERS = '127.0.0.0/8,::1'
 
 async function getUtxos(tracker, address, opts){
     return await tracker.getUtxosAddress(address, opts)
@@ -113,14 +115,65 @@ function resolveTrustedPeers(raw) {
     return serviceConfig.resolveTrustedPeers(raw, (message) => logger.error(message))
 }
 
-function trustedPeerSkip(raw) {
+function explicitlyTrustsAddress(raw, ip) {
+    if (typeof raw !== 'string') return false
+    return raw.split(',').map((entry) => entry.trim()).filter(Boolean).some((entry) => {
+        const [address, prefix, extra] = entry.split('/')
+        if (extra !== undefined || normalizeIp(address) !== ip) return false
+        if (prefix === undefined) return true
+        return (address.includes(':') && prefix === '128') || (!address.includes(':') && prefix === '32')
+    })
+}
+
+function trustedPeerSkip(config) {
+    const gateways = Array.isArray(config.UTXO_TRACKER_BRIDGE_GATEWAYS)
+        ? config.UTXO_TRACKER_BRIDGE_GATEWAYS.map(normalizeIp).filter(Boolean)
+        : discoverBridgeGateways()
+    const gatewaySet = new Set(gateways)
+    const defaulted = config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED === true
+    const raw = defaulted && gatewaySet.size === 0
+        ? LOOPBACK_TRUSTED_PEERS : config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS
     const isTrusted = resolveTrustedPeers(raw)
-    return isTrusted ? (req) => isTrusted(req.ip) : () => false
+    const predicate = isTrusted ? (req) => {
+        const ip = normalizeIp(req.ip)
+        if (gatewaySet.has(ip) && !(defaulted === false && explicitlyTrustsAddress(raw, ip))) return false
+        return isTrusted(ip)
+    } : () => false
+    predicate.configured = !!isTrusted
+    return predicate
 }
 
 function resolveServicePeerConfig(config) {
-    return config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined
-        ? { ...config, UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS } : config
+    const supplied = config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS !== undefined
+    const gateways = Array.isArray(config.UTXO_TRACKER_BRIDGE_GATEWAYS)
+        ? config.UTXO_TRACKER_BRIDGE_GATEWAYS : discoverBridgeGateways()
+    const resolved = {
+        ...config,
+        UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: supplied
+            ? config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS : serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS,
+        UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED: supplied
+            ? false : serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED,
+        UTXO_TRACKER_BRIDGE_GATEWAYS: gateways
+    }
+    for (const key of [
+        'UTXO_TRACKER_BODY_READ_TIMEOUT_MS',
+        'UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE',
+        'UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE'
+    ]) {
+        if (resolved[key] === undefined) resolved[key] = serviceConfig[key]
+    }
+    if (gateways.length) logger.info('Rate limiting bridge gateways: ' + gateways.join(', '))
+    else if (resolved.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED) {
+        logger.warn('Bridge gateway discovery found no address; service-peer trust is limited to loopback.')
+    }
+    if (supplied) {
+        for (const gateway of gateways.map(normalizeIp)) {
+            if (explicitlyTrustsAddress(resolved.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS, gateway)) {
+                logger.warn('An exact trusted-peer entry explicitly exempts bridge gateway ' + gateway + '.')
+            }
+        }
+    }
+    return resolved
 }
 
 // Reject implausible depths that would trust client-written forwarding entries.
@@ -153,7 +206,7 @@ function installBaseMiddleware(app, config) {
     app.use(rateLimit({
         windowMs: rateLimitWindowMs,
         limit: rateLimitRpm,
-        skip: trustedPeerSkip(config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS),
+        skip: trustedPeerSkip(config),
         standardHeaders: true,
         legacyHeaders: false,
         validate: { xForwardedForHeader: trustProxyHops > 0 },
@@ -200,9 +253,21 @@ function installBodyByteGate(app, config) {
     const limit = intKnob('UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES', config.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
         { fallback: DEFAULT_IN_FLIGHT_BODY_BYTES, min: JSON_BODY_LIMIT_BYTES,
             warnSuffix: 'A smaller budget cannot admit one non-empty request body.' })
+    const isTrusted = trustedPeerSkip(config)
+    const maxBytesPerSource = intKnob('UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE',
+        config.UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE,
+        { fallback: Math.max(JSON_BODY_LIMIT_BYTES, Math.floor(limit / 8)), min: 0 })
+    const configuredReserve = intKnob('UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE',
+        config.UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE,
+        { fallback: Math.floor(limit / 8), min: 0 })
     const gate = concurrencyGate.createBodyByteGate({
         limit,
-        maxBodyBytes: JSON_BODY_LIMIT_BYTES
+        maxBodyBytes: JSON_BODY_LIMIT_BYTES,
+        maxBytesPerSource,
+        trustedReserveBytes: isTrusted.configured ? configuredReserve : 0,
+        readTimeoutMs: intKnob('UTXO_TRACKER_BODY_READ_TIMEOUT_MS', config.UTXO_TRACKER_BODY_READ_TIMEOUT_MS,
+            { fallback: 10000, min: 1 }),
+        isTrusted
     })
     app.use(gate)
 }

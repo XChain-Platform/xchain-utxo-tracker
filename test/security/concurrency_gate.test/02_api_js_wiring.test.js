@@ -52,6 +52,14 @@ describe('Security: global in-flight concurrency cap', function () {
         it('forwards the in-flight body byte budget from the service config', function () {
             expect(entrySource).to.match(
                 /UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES:\s*cfg\.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES/);
+            for (const key of [
+                'UTXO_TRACKER_BODY_READ_TIMEOUT_MS',
+                'UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE',
+                'UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE'
+            ]) {
+                expect(startupSource).to.include(`resolved[key] = serviceConfig[key]`);
+                expect(startupSource).to.include(`'${key}'`);
+            }
         });
 
         it('classifies probes over the same set Express routes to /status', function () {

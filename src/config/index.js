@@ -39,6 +39,8 @@
 
 const net = require('node:net');
 const { envInt, intKnob } = require('./env_int');
+// Keep sibling services exempt while startup removes each discovered bridge
+// gateway from this default range before applying the rate-limit skip.
 const DEFAULT_TRUSTED_SERVICE_PEERS = '127.0.0.0/8,::1,172.16.0.0/12';
 
 // A flag is on for exactly the two spellings the old read sites accepted, so
@@ -200,11 +202,17 @@ module.exports = {
     get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS() {
         return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS ?? DEFAULT_TRUSTED_SERVICE_PEERS;
     },
+    get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED() {
+        return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined;
+    },
     get UTXO_TRACKER_MAX_CONCURRENT_PROBES() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_PROBES; },
     get UTXO_TRACKER_MAX_CONCURRENT_REQUESTS() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; },
 
     // Total worst-case bytes reserved by JSON parsers before request gates.
     get UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES() { return process.env.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES; },
+    get UTXO_TRACKER_BODY_READ_TIMEOUT_MS() { return process.env.UTXO_TRACKER_BODY_READ_TIMEOUT_MS; },
+    get UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE() { return process.env.UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE; },
+    get UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE() { return process.env.UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE; },
 
     // The environment a spawned child inherits, whole and live.
     get CHILD_ENV() { return process.env; },
