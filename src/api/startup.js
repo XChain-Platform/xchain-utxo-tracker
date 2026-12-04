@@ -328,6 +328,9 @@ function listen(app, tracker, loops, config) {
         logger.info('API listening on port ' + config.UTXO_TRACKER_API_PORT)
         logger.info(memoryBudget.describe(config.BULK_SYNC_RAM_BUDGET))
     })
+    // Node's defaults let one slow client hold a request socket for five minutes.
+    server.requestTimeout = 30 * 1000
+    server.headersTimeout = 15 * 1000
     const drain = createTrackerDrain({ tracker, server, loopSettled: () => loops.current })
     const shutdown = createShutdown({
         drain: () => { loops.closing = true; return drain() },
