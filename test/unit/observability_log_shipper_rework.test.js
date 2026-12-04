@@ -26,7 +26,7 @@ const MAX_ELAPSED_MS = 50;
 
 function baselineScrub(text) {
     return String(text)
-        .replace(new RegExp(BASELINE_INLINE_SOURCE, 'gi'), (_m, keyAndSep) => `${keyAndSep}[redacted]`)
+        .replace(new RegExp(BASELINE_INLINE_SOURCE, 'gi'), (match, keyAndSep) => `${keyAndSep}[redacted]`)
         .replace(BASELINE_BEARER_RE, '[redacted]');
 }
 
@@ -115,8 +115,8 @@ function matchesBaselineOnRandomText() {
     for (let i = 0; i < 20000; i++) {
         let text = '';
         for (let j = 1 + next(30); j > 0; j--) text += fragments[next(fragments.length)];
-        const want = text.replace(literal, (_m, keyAndSep) => `${keyAndSep}[redacted]`);
-        const got = text.replace(shipper.INLINE_SCAN_RE, (_m, keyAndSep) => `${keyAndSep}[redacted]`);
+        const want = text.replace(literal, (match, keyAndSep) => `${keyAndSep}[redacted]`);
+        const got = text.replace(shipper.INLINE_SCAN_RE, (match, keyAndSep) => `${keyAndSep}[redacted]`);
         assert.strictEqual(got, want, JSON.stringify(text));
     }
 }
