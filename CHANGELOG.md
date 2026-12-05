@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+### Added
+- Rollback is guarded at bulk-seeded windows.
+
+### Changed
+- Trusted peer parsing moves into its own config module.
+- The log shipper test is split into named cases.
+
+### Fixed
+- Immature coinbase value is withheld from confirmed balances.
+- Bulk-sync work files are kept across a stop and the crash line is flushed.
+- History backfill progress is checkpointed by blocks scanned.
+- Every snapshot child settles on failure.
+- The BTC testnet reorg ceiling is raised to the 5006 decoder pairing.
+- Local service peers are trusted by default and configured service peers are exempt from per-IP limits.
+
+### Security
+- API request and header lifetimes are capped and every listener lifetime is bounded.
+- In-flight JSON body memory is bounded, and the body-byte budget is shared per client.
+- The Docker bridge gateway is no longer exempt from rate limits.
+- The tracker bootstrap archive is verified and read from one private staged copy.
+- Log scrubbing now covers headers objects and more secret shapes.
+
 ## [0.28.0] - 2026-11-22
 
 ### Added
