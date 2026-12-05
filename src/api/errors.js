@@ -164,14 +164,30 @@ function sha256File(source) {
     })
 }
 
+function stageRestoreArchive(source) {
+    const sourceStat = fs.statSync(source)
+    if (!sourceStat.isFile()) throw new Error(`Refusing to restore "${source}": source is not a regular file.`)
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xchain-restore-'))
+    try {
+        fs.chmodSync(tmpDir, 0o700)
+        const stagedPath = path.join(tmpDir, 'archive.tgz')
+        fs.copyFileSync(source, stagedPath, fs.constants.COPYFILE_EXCL)
+        fs.chmodSync(stagedPath, 0o600)
+        return { stagedPath, tmpDir }
+    } catch (err) {
+        try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (_) {}
+        throw err
+    }
+}
+
 // Unwrap a BootstrapService two-layer wrapper archive (outer gzip tar whose members
 // are `data.tar.gz` + `data.sha256`) into a temp working dir, verify the inner
 // payload against its published checksum, and return the inner `data.tar.gz` path as
 // the effective source for the rest of the restore pipeline. Throws (aborting with the
 // live DB intact, since this runs BEFORE the /data wipe) on any extraction, layout, or
 // checksum failure. The caller must remove `tmpDir` when done.
-async function unwrapBootstrapArchive(source) {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xchain-restore-unwrap-'))
+async function unwrapBootstrapArchive(source, providedTmpDir = null) {
+    const tmpDir = providedTmpDir || fs.mkdtempSync(path.join(os.tmpdir(), 'xchain-restore-unwrap-'))
     try {
         const ex = spawnSync('tar', ['-xzf', source, '-C', tmpDir], { encoding: 'utf8' })
         if (ex.status !== 0)
@@ -194,7 +210,7 @@ async function unwrapBootstrapArchive(source) {
         logger.info(`Wrapper archive unwrapped; inner data.tar.gz sha256 verified against data.sha256`)
         return { effectiveSource: innerTarGz, tmpDir }
     } catch (err) {
-        try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (_) {}
+        if (!providedTmpDir) try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (_) {}
         throw err
     }
 }
@@ -233,7 +249,7 @@ function loadBootstrapPublicKey() {
 // which is what a locally-taken getbootstrap snapshot (unsigned, no signing key in the
 // container) needs. Returns silently when the archive may be used; throws when it must
 // not be.
-async function verifyBootstrapProvenanceOrThrow(source) {
+async function verifyBootstrapProvenanceOrThrow(source, verifiedDigest = null) {
     const sigPath   = source + BOOTSTRAP_SIG_SUFFIX
     const publicKey = loadBootstrapPublicKey()
 
@@ -242,7 +258,7 @@ async function verifyBootstrapProvenanceOrThrow(source) {
         if (!signature)
             throw new Error(`Refusing to restore "${source}": signature file ${sigPath} is malformed `
                 + `(expected "v1 ed25519 <base64>").`)
-        const digestHex = await sha256File(source)
+        const digestHex = verifiedDigest || await sha256File(source)
         if (!verifyAsymmetric(null, Buffer.from(digestHex, 'hex'), publicKey, signature))
             throw new Error(`Refusing to restore "${source}": detached signature ${sigPath} does not verify `
                 + `against the pinned bootstrap signing key - the archive is not the one that was published.`)
@@ -318,47 +334,44 @@ function assertExtractedStoreOrThrow(destination) {
 // content (the effective archive really is a LevelDB store). `options.identity`
 // overrides the target derived from the configured NETWORK (tests use it).
 async function validateBootstrapArchiveOrThrow(source, options = {}) {
-    const provenanceVerified = await verifyBootstrapProvenanceOrThrow(source)
-
-    const members = await listArchiveMembers(source, 10)
-    if (isWrapperArchive(members)) {
-        const unwrapped = await unwrapBootstrapArchive(source)
-        let meta
-        try {
-            meta = assertArchiveIdentityOrThrow(unwrapped.tmpDir, source,
+    const staged = stageRestoreArchive(source)
+    try {
+        const digest = await sha256File(staged.stagedPath)
+        const provenanceVerified = await verifyBootstrapProvenanceOrThrow(source, digest)
+        const members = await listArchiveMembers(staged.stagedPath, 10)
+        if (isWrapperArchive(members)) {
+            const unwrapped = await unwrapBootstrapArchive(staged.stagedPath, staged.tmpDir)
+            const meta = assertArchiveIdentityOrThrow(unwrapped.tmpDir, source,
                 options.identity || trackerArchiveIdentity(readRestoreOptions().network))
             await assertLevelDbArchiveOrThrow(unwrapped.effectiveSource, source)
-        } catch (err) {
-            // unwrapBootstrapArchive hands the temp dir to the caller once it returns, so
-            // a rejection here owns the cleanup it would otherwise have done itself.
-            try { fs.rmSync(unwrapped.tmpDir, { recursive: true, force: true }) } catch (_) {}
-            throw err
+            return { ...unwrapped, meta, provenanceVerified }
         }
-        return { ...unwrapped, meta, provenanceVerified }
-    }
 
-    const sidecarPath = source + '.sha256'
-    if (fs.existsSync(sidecarPath)) {
-        const expected = parseSha256Sidecar(fs.readFileSync(sidecarPath, 'utf8'))
-        if (!expected)
-            throw new Error(`Refusing to restore "${source}": checksum sidecar ${sidecarPath} has no valid sha256 digest.`)
-        const actual = await sha256File(source)
-        if (actual !== expected)
-            throw new Error(`Refusing to restore "${source}": sha256 mismatch vs ${sidecarPath} `
-                + `(expected ${expected}, got ${actual}) - archive is truncated, stale, or tampered.`)
-        logger.info(`Restore archive sha256 verified against ${sidecarPath}`)
-    } else if (readRestoreOptions().allowUnverified === '1') {
-        logger.warn(`WARNING: no checksum sidecar at ${sidecarPath}; restoring "${source}" UNVERIFIED `
-            + `(truncation/tampering cannot be detected) because BOOTSTRAP_RESTORE_ALLOW_UNVERIFIED=1 is set. `
-            + `Publish a .sha256 next to the archive to restore integrity checking.`)
-    } else {
-        throw new Error(`Refusing to restore "${source}": no checksum sidecar at ${sidecarPath}, so the `
-            + `archive cannot be verified against truncation or tampering before the destructive /data wipe. `
-            + `Publish a .sha256 next to the archive, or set BOOTSTRAP_RESTORE_ALLOW_UNVERIFIED=1 to proceed `
-            + `unverified at your own risk.`)
+        const sidecarPath = source + '.sha256'
+        if (fs.existsSync(sidecarPath)) {
+            const expected = parseSha256Sidecar(fs.readFileSync(sidecarPath, 'utf8'))
+            if (!expected)
+                throw new Error(`Refusing to restore "${source}": checksum sidecar ${sidecarPath} has no valid sha256 digest.`)
+            if (digest !== expected)
+                throw new Error(`Refusing to restore "${source}": sha256 mismatch vs ${sidecarPath} `
+                    + `(expected ${expected}, got ${digest}) - archive is truncated, stale, or tampered.`)
+            logger.info(`Restore archive sha256 verified against ${sidecarPath}`)
+        } else if (readRestoreOptions().allowUnverified === '1') {
+            logger.warn(`WARNING: no checksum sidecar at ${sidecarPath}; restoring "${source}" UNVERIFIED `
+                + `(truncation/tampering cannot be detected) because BOOTSTRAP_RESTORE_ALLOW_UNVERIFIED=1 is set. `
+                + `Publish a .sha256 next to the archive to restore integrity checking.`)
+        } else {
+            throw new Error(`Refusing to restore "${source}": no checksum sidecar at ${sidecarPath}, so the `
+                + `archive cannot be verified against truncation or tampering before the destructive /data wipe. `
+                + `Publish a .sha256 next to the archive, or set BOOTSTRAP_RESTORE_ALLOW_UNVERIFIED=1 to proceed `
+                + `unverified at your own risk.`)
+        }
+        await assertLevelDbArchiveOrThrow(staged.stagedPath, source)
+        return { effectiveSource: staged.stagedPath, tmpDir: staged.tmpDir, meta: null, provenanceVerified }
+    } catch (err) {
+        try { fs.rmSync(staged.tmpDir, { recursive: true, force: true }) } catch (_) {}
+        throw err
     }
-    await assertLevelDbArchiveOrThrow(source, source)
-    return { effectiveSource: source, tmpDir: null, meta: null, provenanceVerified }
 }
 
 module.exports = { configureRestoreOptions, sendAddressError, safeBootstrapFilename, getGzipJsonMetadata, listArchiveMembers, sha256File, unwrapBootstrapArchive, verifyBootstrapProvenanceOrThrow, assertLevelDbArchiveOrThrow, assertExtractedStoreOrThrow, validateBootstrapArchiveOrThrow }

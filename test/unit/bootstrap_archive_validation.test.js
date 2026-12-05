@@ -122,6 +122,15 @@ function cleanArchiveTest() {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}
 }
 
+function expectPrivateStage(res, original) {
+    expect(res.tmpDir).to.be.a('string');
+    expect(res.effectiveSource).to.not.equal(original);
+    expect(path.dirname(res.effectiveSource)).to.equal(res.tmpDir);
+    expect(fs.statSync(res.tmpDir).mode & 0o777).to.equal(0o700);
+    expect(fs.statSync(res.effectiveSource).mode & 0o777).to.equal(0o600);
+    fs.rmSync(res.tmpDir, { recursive: true, force: true });
+}
+
 describe('validateBootstrapArchiveOrThrow', function () {
     beforeEach(prepareArchiveTest);
     afterEach(cleanArchiveTest);
@@ -140,8 +149,7 @@ describe('validateBootstrapArchiveOrThrow', function () {
             const archive = buildSingleLayerArchive(tmp);
             process.env.BOOTSTRAP_RESTORE_ALLOW_UNVERIFIED = '1';
             const res = await validateBootstrapArchiveOrThrow(archive);
-            expect(res.effectiveSource).to.equal(archive);
-            expect(res.tmpDir).to.equal(null);
+            expectPrivateStage(res, archive);
         });
 
         it('(c) present valid sidecar verifies and proceeds', async function () {
@@ -149,7 +157,7 @@ describe('validateBootstrapArchiveOrThrow', function () {
             const digest = sha256Hex(fs.readFileSync(archive));
             fs.writeFileSync(archive + '.sha256', `${digest}  single.tar.gz\n`);
             const res = await validateBootstrapArchiveOrThrow(archive);
-            expect(res.effectiveSource).to.equal(archive);
+            expectPrivateStage(res, archive);
         });
 
         it('present but mismatched sidecar throws', async function () {
@@ -280,7 +288,7 @@ describe('validateBootstrapArchiveOrThrow', function () {
             fs.writeFileSync(archive + '.sha256', `${sha256File(archive)}  single.tar.gz\n`);
             process.env.BOOTSTRAP_RESTORE_ALLOW_UNSIGNED = '1';
             const res = await validateBootstrapArchiveOrThrow(archive);
-            expect(res.effectiveSource).to.equal(archive);
+            expectPrivateStage(res, archive);
         });
     });
 });
@@ -326,7 +334,7 @@ describe('validateBootstrapArchiveOrThrow', function () {
             const archive = buildSingleLayerArchive(tmp, { extraMembers: 9 });
             fs.writeFileSync(archive + '.sha256', `${sha256File(archive)}  single.tar.gz\n`);
             const res = await validateBootstrapArchiveOrThrow(archive);
-            expect(res.effectiveSource).to.equal(archive);
+            expectPrivateStage(res, archive);
         });
     });
 });
