@@ -39,6 +39,19 @@ function fakeChild() {
     child.stdin = new Writable({ write(chunk, encoding, callback) { callback(); } });
     child.stdout = new PassThrough();
     child.stderr = new EventEmitter();
+    child.exitCode = null;
+    child.signalCode = null;
+    child.once('close', (code, signal) => {
+        if (code !== null) child.exitCode = code;
+        if (signal) child.signalCode = signal;
+    });
+    child.kill = (signal) => {
+        if (child.exitCode !== null || child.signalCode !== null) return false;
+        child.signalCode = signal;
+        child.stdout.end();
+        setImmediate(() => child.emit('close', null, signal));
+        return true;
+    };
     return child;
 }
 

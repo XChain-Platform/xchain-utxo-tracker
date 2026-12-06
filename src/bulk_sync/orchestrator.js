@@ -36,6 +36,7 @@ const { validateChainFiles } = require('./validate_chain.js')
 const { defaultArgs, isMainnetNetwork, resolveVerifyDefaults, effectiveTipSafety } = require('./orchestrator/cli_options.js')
 const { fmtDuration, concatFilesWithHeader, readOutputsRecordSize, findFiles } = require('./orchestrator/file_ops.js')
 const { phaseDump, phaseParse, phaseMerge, phaseLoad } = require('./orchestrator/phases.js')
+const { requireResumeMarker } = require('./orchestrator/phase_markers.js')
 
 // cleanup manager
 
@@ -222,6 +223,7 @@ async function main() {
 
     const cleanup = new CleanupManager(args.out, args.cleanupThresholdMb)
     const io = { log, runChild }
+    const resumeMarker = args.skipParse || args.skipDump ? requireResumeMarker(args, dirs) : null
 
     // Phase 1: Dump
     let xdmpFiles
@@ -232,13 +234,13 @@ async function main() {
         xdmpFiles = await phaseDump(args, dirs, io)
     }
 
-    verifyDumpChain(args, xdmpFiles)
+    const verification = verifyDumpChain(args, xdmpFiles, resumeMarker)
 
     // Phase 2: Parse
     if (args.skipParse) {
         log('PARSE', 'skipped (reusing existing .dat files)')
     } else {
-        await phaseParse(args, dirs, xdmpFiles, io)
+        await phaseParse(args, dirs, xdmpFiles, verification, io)
     }
 
     // Phase 3: Merge
@@ -282,11 +284,15 @@ function clampTipSafety(args) {
     }
 }
 
-function verifyDumpChain(args, xdmpFiles) {
+function verifyDumpChain(args, xdmpFiles, resumeMarker) {
     // Phase 1.5: optional chain-continuity gate. Off by default (adds a full
     // read pass over the dump); when on, recompute every block hash and confirm
     // prevHash linkage before committing CPU to parse/merge, so a Byzantine node
     // or a corrupted .xdmp fails the bootstrap loudly instead of poisoning the DB.
+    if (args.skipParse && xdmpFiles.length === 0) {
+        log('VERIFY', 'reusing the completed parse verification recorded in parsed/.complete')
+        return resumeMarker.verification
+    }
     if (args.verifyChain) {
         log('VERIFY', `checking chain continuity across ${xdmpFiles.length} .xdmp files${args.verifyMerkle ? ' (headers + merkle roots)' : ''}`)
         const res = validateChainFiles(xdmpFiles, { merkle: args.verifyMerkle })
@@ -294,12 +300,28 @@ function verifyDumpChain(args, xdmpFiles) {
             throw new Error(`chain-continuity check failed after ${res.blocksChecked} blocks: ${res.error}`)
         }
         log('VERIFY', `OK: ${res.blocksChecked} blocks, heights ${res.firstHeight}..${res.lastHeight}`)
+        return {
+            chain: true,
+            merkle: Boolean(args.verifyMerkle),
+            firstHeight: res.firstHeight,
+            lastHeight: res.lastHeight,
+        }
     }
+    return { chain: false, merkle: false, firstHeight: null, lastHeight: null }
 }
 
 // Export pure helpers for unit testing; only auto-run the pipeline when invoked
 // directly (node orchestrator.js), not when required by a test.
-module.exports = { parseArgs, effectiveTipSafety, resolveUndoBlocks, readOutputsRecordSize, concatFilesWithHeader, resolveVerifyDefaults, isMainnetNetwork }
+module.exports = {
+    parseArgs,
+    effectiveTipSafety,
+    resolveUndoBlocks,
+    readOutputsRecordSize,
+    concatFilesWithHeader,
+    resolveVerifyDefaults,
+    isMainnetNetwork,
+    verifyDumpChain,
+}
 
 if (require.main === module) {
     main().catch(err => {

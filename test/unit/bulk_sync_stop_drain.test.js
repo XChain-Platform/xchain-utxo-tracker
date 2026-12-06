@@ -22,6 +22,7 @@ const {
     waitForProcessGroupExit
 } = require('../../src/api/bulk_boot')
 const { createShutdown, registerShutdownSignals } = require('../../src/server/shutdown')
+const LevelUpStore = require('../../src/store/level_up_db.js')
 
 const API_SRC = fs.readFileSync(path.join(__dirname, '../../src/api.js'), 'utf8')
 const silentLog = { log(){}, warn(){}, error(){} }
@@ -272,7 +273,7 @@ async function stopWith(options){
     return lines
 }
 
-describe('bulk-sync boot default target cleanup', function(){
+function registerTargetRemovalTests(){
     it('removes the real target without a synchronous delete that blocks the hard-exit timer', async function(){
         const root = tempRoot()
         const dbPath = path.join(root, 'store')
@@ -287,7 +288,8 @@ describe('bulk-sync boot default target cleanup', function(){
             clearInterval(timer)
             rmSync.restore()
         }
-        assert.strictEqual(fs.existsSync(dbPath), false)
+        assert.strictEqual(fs.existsSync(dbPath), true)
+        assert.deepStrictEqual(fs.readdirSync(dbPath), [])
         assert.strictEqual(rmSync.called, false, 'the drain must not call the synchronous fs.rmSync')
         fs.rmSync(root, { recursive: true, force: true })
     })
@@ -295,12 +297,27 @@ describe('bulk-sync boot default target cleanup', function(){
     it('names a nested work directory as removed and an outside one as retained', async function(){
         const root = tempRoot()
         const dbPath = path.join(root, 'store')
-        const nested = await stopWith({ dbPath, workDir: path.join(dbPath, '_bulk-sync-work'), removeDb(){} })
+        const workDir = path.join(dbPath, '_bulk-sync-work')
+        const parsedFile = path.join(workDir, 'parsed', 'outputs-h00000000-h00000099.dat')
+        fs.mkdirSync(path.dirname(parsedFile), { recursive: true })
+        fs.writeFileSync(parsedFile, 'parsed')
+        for (const file of ['CURRENT', 'LOCK', '000001.log']) fs.writeFileSync(path.join(dbPath, file), file)
+        const nested = await stopWith({ dbPath, workDir })
         assert.strictEqual(nested.length, 2)
-        assert.match(nested[1], /including the work directory .*_bulk-sync-work; the next boot starts the bulk sync over/)
-        assert.doesNotMatch(nested[1], /retained/)
-        const outside = await stopWith({ dbPath, workDir: path.join(root, 'work'), removeDb(){} })
+        assert.match(nested[1], /resumable work files retained in .*_bulk-sync-work$/)
+        assert.strictEqual(fs.existsSync(parsedFile), true)
+        for (const file of ['CURRENT', 'LOCK', '000001.log']) {
+            assert.strictEqual(fs.existsSync(path.join(dbPath, file)), false)
+        }
+
+        const outsideWork = path.join(root, 'work')
+        fs.mkdirSync(outsideWork)
+        fs.writeFileSync(path.join(outsideWork, 'resume.dat'), 'resume')
+        fs.writeFileSync(path.join(dbPath, 'CURRENT'), 'current')
+        const outside = await stopWith({ dbPath, workDir: outsideWork })
         assert.match(outside[1], /resumable work files retained in .*work$/)
+        assert.deepStrictEqual(fs.readdirSync(dbPath), [])
+        assert.strictEqual(fs.existsSync(path.join(outsideWork, 'resume.dat')), true)
         const unnamed = await stopWith({ dbPath, removeDb(){} })
         assert.doesNotMatch(unnamed[1], /retained|work directory/)
         fs.rmSync(root, { recursive: true, force: true })
@@ -313,4 +330,40 @@ describe('bulk-sync boot default target cleanup', function(){
         assert.match(lines[1], /retained in .*store-work$/)
         fs.rmSync(root, { recursive: true, force: true })
     })
+}
+
+function registerClearedTargetStateTests(){
+    it('keeps the cleared target openable as an empty LevelDB beside retained work', async function(){
+        const root = tempRoot()
+        const dbPath = path.join(root, 'store')
+        const workFile = path.join(dbPath, '_bulk-sync-work', 'parsed', '.complete')
+        fs.mkdirSync(path.dirname(workFile), { recursive: true })
+        fs.writeFileSync(workFile, '{}')
+        fs.writeFileSync(path.join(dbPath, 'CURRENT'), 'partial')
+        await stopWith({ dbPath, workDir: path.join(dbPath, '_bulk-sync-work') })
+
+        const store = new LevelUpStore('bulk-stop-empty-' + Date.now(), false)
+        await store.createDatabase(dbPath)
+        try {
+            assert.strictEqual(await store.ensureLayoutVersion({ stamp: false }), 'empty')
+            assert.strictEqual(fs.existsSync(workFile), true)
+        } finally {
+            await store.close()
+            fs.rmSync(root, { recursive: true, force: true })
+        }
+    })
+
+    it('treats a missing interrupted target as already clean', async function(){
+        const root = tempRoot()
+        const dbPath = path.join(root, 'absent')
+        const lines = await stopWith({ dbPath, workDir: path.join(dbPath, '_bulk-sync-work') })
+        assert.strictEqual(lines.length, 2)
+        assert.strictEqual(fs.existsSync(dbPath), false)
+        fs.rmSync(root, { recursive: true, force: true })
+    })
+}
+
+describe('bulk-sync boot default target cleanup', function(){
+    registerTargetRemovalTests()
+    registerClearedTargetStateTests()
 })

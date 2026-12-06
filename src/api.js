@@ -262,7 +262,7 @@ function runBulkSyncOrchestrator(boot) {
         '--batch-size', String(BULK_SYNC_BATCH_SIZE),
     ]
 
-    // Resume support: if parsed/ already has worker output, skip dump+parse.
+    // Resume only from a dump or parse phase that wrote its completion marker.
     args.push(...resumeArgsForWorkDir(BULK_SYNC_WORK_DIR))
 
     console.log('[bulk-sync] spawning orchestrator:', ['node', ...args].join(' '))
@@ -360,6 +360,7 @@ if (require.main === module) {
                 UTXO_TRACKER_TRUST_PROXY_HOPS: cfg.UTXO_TRACKER_TRUST_PROXY_HOPS,
                 UTXO_TRACKER_MAX_CONCURRENT_PROBES: cfg.UTXO_TRACKER_MAX_CONCURRENT_PROBES,
                 UTXO_TRACKER_MAX_CONCURRENT_REQUESTS: cfg.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS,
+                UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES: cfg.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
                 COIN: cfg.COIN,
                 keyEquals, launchTracker, installUnmatchedRouteLabel
             })

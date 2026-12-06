@@ -18,14 +18,9 @@
  * copy every key/value pair from a legacy RocksDB directory into a fresh
  * classic-level (LevelDB) directory.
  *
- * Why this is safe and equivalent to a full resync:
- *   The rocksdb -> classic-level migration was a storage-ENGINE swap, not a
- *   schema change. Both backends hold the identical set of key/value pairs
- *   (proven byte-identical during the migration: regtest 11,979 keys 0-diff +
- *   a 2,000-round dual-backend differential harness). A raw KV copy therefore
- *   reproduces exactly the database a from-scratch chain reparse would build.
- *   in disk-IO time (hours) instead of a multi-day parse, and without the
- *   multi-TB intermediate scratch the bulk-sync pipeline needs.
+ * This tool preserves the source key layout exactly. Its output is therefore
+ * only usable with tracker releases older than 0.27.0. Current releases require
+ * layout 2 and refuse these layout-1 stores at startup and during restore.
  *
  * Runtime requirements (needs BOTH backends loadable in one process):
  *   read  side : `rocksdb`        NOT a package.json dependency of this repo

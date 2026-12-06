@@ -37,7 +37,11 @@
 
 'use strict';
 
+const net = require('node:net');
 const { envInt, intKnob } = require('./env_int');
+// Keep sibling services exempt while startup removes each discovered bridge
+// gateway from this default range before applying the rate-limit skip.
+const DEFAULT_TRUSTED_SERVICE_PEERS = '127.0.0.0/8,::1,172.16.0.0/12';
 
 // A flag is on for exactly the two spellings the old read sites accepted, so
 // FALSE, 0 and yes all stay off exactly as they did before.
@@ -45,7 +49,33 @@ function flag(raw) {
     return raw === '1' || raw === 'true';
 }
 
+function resolveTrustedPeers(raw, reportInvalid = () => {}) {
+    if (typeof raw !== 'string') return null;
+    const peers = new net.BlockList();
+    let count = 0;
+    for (const entry of raw.split(',').map((value) => value.trim()).filter(Boolean)) {
+        const [address, rawPrefix, extra] = entry.split('/');
+        const family = net.isIP(address);
+        const maxPrefix = family === 4 ? 32 : 128;
+        const prefix = rawPrefix === undefined ? maxPrefix : (/^\d+$/.test(rawPrefix) ? Number(rawPrefix) : NaN);
+        if (!family || extra !== undefined || prefix < 1 || prefix > maxPrefix) {
+            reportInvalid("WARNING: UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS entry '" + entry + "' ignored");
+            continue;
+        }
+        peers.addSubnet(address, prefix, family === 4 ? 'ipv4' : 'ipv6');
+        count++;
+    }
+    if (count === 0) return null;
+    return (ip) => {
+        const family = typeof ip === 'string' ? net.isIP(ip) : 0;
+        if (!family) return false;
+        const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+        return !!(mapped && peers.check(mapped[1], 'ipv4')) || peers.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+    };
+}
+
 module.exports = {
+    resolveTrustedPeers,
     // Per-insert tracing for the missing-output investigation, off in
     // production: it emits one line per output write.
     get DEBUG_TRACE() { return flag(process.env.DEBUG_TRACE); },
@@ -169,8 +199,20 @@ module.exports = {
     get CORS_ORIGIN() { return process.env.CORS_ORIGIN; },
     get UTXO_TRACKER_RATE_LIMIT_RPM() { return process.env.UTXO_TRACKER_RATE_LIMIT_RPM; },
     get UTXO_TRACKER_TRUST_PROXY_HOPS() { return process.env.UTXO_TRACKER_TRUST_PROXY_HOPS; },
+    get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS() {
+        return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS ?? DEFAULT_TRUSTED_SERVICE_PEERS;
+    },
+    get UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED() {
+        return process.env.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS === undefined;
+    },
     get UTXO_TRACKER_MAX_CONCURRENT_PROBES() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_PROBES; },
     get UTXO_TRACKER_MAX_CONCURRENT_REQUESTS() { return process.env.UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; },
+
+    // Total worst-case bytes reserved by JSON parsers before request gates.
+    get UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES() { return process.env.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES; },
+    get UTXO_TRACKER_BODY_READ_TIMEOUT_MS() { return process.env.UTXO_TRACKER_BODY_READ_TIMEOUT_MS; },
+    get UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE() { return process.env.UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE; },
+    get UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE() { return process.env.UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE; },
 
     // The environment a spawned child inherits, whole and live.
     get CHILD_ENV() { return process.env; },

@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { PassThrough, Writable } = require('stream');
 const childProcess = require('child_process');
+const { handleBootstrapFailure } = require('../../../src/bootstrap/bootstrap_recovery.js');
 
 const COMPRESSION_PATH = require.resolve('../../../src/api/compression.js');
 
@@ -86,6 +87,44 @@ function successStub(order) {
     };
 }
 
+function failingPipeStub(childrenAtRejection) {
+    const children = {};
+    return (command) => {
+        const child = fakeChild();
+        children[command] = child;
+        if (command === 'du') {
+            setImmediate(() => {
+                child.stdout.emit('data', Buffer.from('1024\t/data/xchain\n'));
+                child.emit('close', 0);
+            });
+            return child;
+        }
+        child.exitCode = null;
+        child.signalCode = null;
+        child.once('close', (code, signal) => {
+            if (code !== null) child.exitCode = code;
+            if (signal) child.signalCode = signal;
+        });
+        child.kill = (signal) => {
+            if (child.exitCode !== null || child.signalCode !== null) return false;
+            child.signalCode = signal;
+            child.stdout.end();
+            setImmediate(() => child.emit('close', null, signal));
+            return true;
+        };
+        childrenAtRejection.push(child);
+        if (command === 'pigz') {
+            setImmediate(() => {
+                const pipeError = Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+                child.stdin.emit('error', pipeError);
+                child.stdout.end();
+                child.emit('close', 2);
+            });
+        }
+        return child;
+    };
+}
+
 describe('bootstrap snapshot waits for every pipeline process @regression', function () {
     let dir;
     beforeEach(function () { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snapshot-pipeline-')); });
@@ -116,5 +155,26 @@ describe('bootstrap snapshot waits for every pipeline process @regression', func
             const actual = crypto.createHash('sha256').update(fs.readFileSync(destination)).digest('hex');
             expect(fs.readFileSync(destination + '.sha256', 'utf8')).to.include(actual);
         }
+    });
+
+    it('handles a dead compressor pipe and waits for every child before rejecting', async function () {
+        const destination = path.join(dir, 'snapshot-pipe-failure.tar.gz');
+        const children = [];
+        const taskId = 'pipe-failure';
+        const { compressDirPigz, tasks } = loadCompression(failingPipeStub(children));
+
+        let error;
+        try { await compressDirPigz(taskId, '/data/xchain', destination); }
+        catch (err) { error = err; }
+        expect(error).to.be.an('error');
+        expect(error.message).to.include('pigz');
+        expect(children).to.have.length(3);
+        expect(children.every((child) => child.exitCode !== null || child.signalCode !== null)).to.equal(true);
+        let relaunched = 0;
+        handleBootstrapFailure({ tasks, taskId, error,
+            relaunch: () => { relaunched++; }, log: () => {} });
+        expect(tasks[taskId].progress).to.equal(-1);
+        expect(tasks[taskId].error).to.include('pigz');
+        expect(relaunched).to.equal(1);
     });
 });

@@ -13,7 +13,9 @@ const { exitAfterFlush } = require('../server/exit_flush.js')
 const concurrencyGate = require('../server/concurrency_gate.js')
 const { parseCorsOrigin } = require('../server/cors_origin.js')
 const { limitedHandler } = require('../server/rate_limit_log.js')
+const { discoverBridgeGateways, normalizeIp } = require('../config/bridge_gateways.js')
 const { intKnob } = require('../config/env_int')
+const serviceConfig = require('../config')
 const memoryBudget = require('../store/memory_budget')
 const { nodeReachabilityFields, isNodeRpcStale } = require('./sync_status.js')
 const { resolveNodeTip } = require('../XChainUtxoTracker/catch_up_helpers.js')
@@ -23,6 +25,9 @@ const { installAdminGuard } = require('./admin_guard.js')
 const logger = getLogger()
 const appTrackers = new WeakMap()
 const appLoops = new WeakMap()
+const JSON_BODY_LIMIT_BYTES = 100 * 1024
+const DEFAULT_IN_FLIGHT_BODY_BYTES = 10 * 1024 * 1024
+const LOOPBACK_TRUSTED_PEERS = '127.0.0.0/8,::1'
 
 async function getUtxos(tracker, address, opts){
     return await tracker.getUtxosAddress(address, opts)
@@ -45,22 +50,9 @@ async function getInfo(tracker, address){
     return await tracker.getBalanceInfo(address)
 }
 
-// Per-query freshness surface. UTXO/balance results are
-// served from the last COMMITTED height, which can lag the node tip during
-// catch-up or a reorg, so a caller (e.g. the encoder selecting inputs) can
-// otherwise pick a UTXO from a view that is already stale without any signal
-// on the response itself. Report the committed height, the cached node tip,
-// the lag between them, and the synced verdict so callers can gate.
-// Derived from a single LevelDB read plus the node tip the poll loop already
-// caches, so it adds no per-query RPC. lag is null when nothing is indexed
-// yet or the node tip is not yet known; callers must treat null as "unknown,
-// do not assume fresh", never as lag 0.
-// Also carries mempool_ready (block sync AND mempool reconvergence, the same
-// pair REST gates X-Mempool-Ready on) and, while halted, the halt marker, so
-// an RPC caller gates on the same facts a REST caller can. A caller that has
-// already read the committed height (GET /status) passes it in to skip the
-// second LevelDB read. A get_utxos page also passes readAt, the tip hash and
-// reorg count read under the store lock with its rows.
+// Freshness must expose the committed view and lag so callers can reject stale or unknown input selections.
+// Null lag means unknown, never zero; mempool readiness and halt state must match the REST gates.
+// Callers may pass committed height or locked page metadata to avoid rereads without losing snapshot identity.
 async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
     let committedHeight = -1
     if (typeof knownCommittedHeight === 'number') committedHeight = knownCommittedHeight
@@ -75,28 +67,16 @@ async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
         haltedHeight: tracker.haltedHeight,
         nodeHeightStale: isNodeRpcStale({ lastNodeRpcOkAt: tracker.lastNodeRpcOkAt })
     })
-    // Non-null ({node_height, stored_height, since}) while the sync loop is waiting
-    // out a node in initial block download whose tip is below our committed tip:
-    // the tracker is deliberately not advancing and is not stalled. Read through a
-    // guard so a probe answered before the tracker exists still returns a payload.
+    // Non-null while initial block download leaves the node below our committed tip.
+    // Guard access so probes answered before tracker creation still return a payload.
     freshness.node_catching_up = (tracker && tracker.nodeCatchingUp) || null
-    // Whether the coin node is answering this tracker at all, and since when it
-    // stopped. Reported, never gated on, for the reason node_height_stale is: a
-    // restart cannot fix an upstream outage. A tracker whose node has NEVER answered
-    // is otherwise indistinguishable here from a healthy one.
+    // Report whether and since when the coin node is unreachable, but never gate on it.
+    // A restart cannot fix an upstream outage, including a node that never answered.
     const reach = nodeReachabilityFields(tracker)
     freshness.node_last_ok_at = reach.node_last_ok_at
     freshness.node_unreachable = reach.node_unreachable
-    // The lifetime rollback counter, the same field get_sync_status publishes.
-    // It is here because every get_utxos PAGE carries this object as its `sync`
-    // sibling, and a paginating consumer compares consecutive pages to prove
-    // they describe one snapshot. Height alone cannot: a rewind that re-applies
-    // to the SAME height leaves tracker_height, lag and synced identical on both
-    // pages while an early page's outpoint is already orphaned, so the consumer's
-    // counter comparison (xchain-encoder/src/build/utxo_tracker.js snapshotDivergence)
-    // was written against a field the producer never sent and could never fire.
-    // Published as a number so a page that omits it still reads as an older
-    // tracker rather than as a moved counter.
+    // Every get_utxos page must expose the numeric rollback counter so consumers detect same-height snapshot changes.
+    // Omission must remain distinguishable as an older tracker rather than a moved counter.
     freshness.reorg_count = (tracker && typeof tracker.reorgCount === 'number')
         ? tracker.reorgCount : undefined
     // A page's own count, read with its rows, wins over the live one a later rollback could move.
@@ -109,10 +89,8 @@ async function getFreshnessMeta(tracker, knownCommittedHeight, readAt){
     return freshness
 }
 
-// Stamp the freshness fields onto a REST response as headers, leaving the
-// existing body shape untouched (additive, backward-compatible). X-Sync-Lag
-// is omitted entirely when lag is unknown (null) rather than sent as a
-// misleading 0.
+// Add freshness headers without changing the response body.
+// Omit X-Sync-Lag when lag is unknown instead of reporting a misleading zero.
 async function setFreshnessHeaders(tracker, res, knownCommittedHeight, readAt){
     const f = await getFreshnessMeta(tracker, knownCommittedHeight, readAt)
     res.set('X-Tracker-Height', String(f.tracker_height))
@@ -128,23 +106,81 @@ async function setFreshnessHeaders(tracker, res, knownCommittedHeight, readAt){
     return f
 }
 
-// Read the per-IP rpm through the strict reader. 0 is refused, not a disable
-// switch: express-rate-limit v7+ blocks every request at a limit of 0.
+// 0 is refused because express-rate-limit blocks every request at a limit of 0.
 function resolveRateLimitRpm(raw) {
     return intKnob('UTXO_TRACKER_RATE_LIMIT_RPM', raw, { fallback: 500, min: 1 })
 }
 
-// A hop count above any real proxy depth would trust X-Forwarded-For entries the
-// client wrote, so a typo like '80' falls back to the safe default instead.
+function resolveTrustedPeers(raw) {
+    return serviceConfig.resolveTrustedPeers(raw, (message) => logger.error(message))
+}
+
+function explicitlyTrustsAddress(raw, ip) {
+    if (typeof raw !== 'string') return false
+    return raw.split(',').map((entry) => entry.trim()).filter(Boolean).some((entry) => {
+        const [address, prefix, extra] = entry.split('/')
+        if (extra !== undefined || normalizeIp(address) !== ip) return false
+        if (prefix === undefined) return true
+        return (address.includes(':') && prefix === '128') || (!address.includes(':') && prefix === '32')
+    })
+}
+
+function trustedPeerSkip(config) {
+    const gateways = Array.isArray(config.UTXO_TRACKER_BRIDGE_GATEWAYS)
+        ? config.UTXO_TRACKER_BRIDGE_GATEWAYS.map(normalizeIp).filter(Boolean)
+        : discoverBridgeGateways()
+    const gatewaySet = new Set(gateways)
+    const defaulted = config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED === true
+    const raw = defaulted && gatewaySet.size === 0
+        ? LOOPBACK_TRUSTED_PEERS : config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS
+    const isTrusted = resolveTrustedPeers(raw)
+    const predicate = isTrusted ? (req) => {
+        const ip = normalizeIp(req.ip)
+        if (gatewaySet.has(ip) && !(defaulted === false && explicitlyTrustsAddress(raw, ip))) return false
+        return isTrusted(ip)
+    } : () => false
+    predicate.configured = !!isTrusted
+    return predicate
+}
+
+function resolveServicePeerConfig(config) {
+    const supplied = config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS !== undefined
+    const gateways = Array.isArray(config.UTXO_TRACKER_BRIDGE_GATEWAYS)
+        ? config.UTXO_TRACKER_BRIDGE_GATEWAYS : discoverBridgeGateways()
+    const resolved = {
+        ...config,
+        UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS: supplied
+            ? config.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS : serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS,
+        UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED: supplied
+            ? false : serviceConfig.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED,
+        UTXO_TRACKER_BRIDGE_GATEWAYS: gateways
+    }
+    for (const key of [
+        'UTXO_TRACKER_BODY_READ_TIMEOUT_MS',
+        'UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE',
+        'UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE'
+    ]) {
+        if (resolved[key] === undefined) resolved[key] = serviceConfig[key]
+    }
+    if (gateways.length) logger.info('Rate limiting bridge gateways: ' + gateways.join(', '))
+    else if (resolved.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS_DEFAULTED) {
+        logger.warn('Bridge gateway discovery found no address; service-peer trust is limited to loopback.')
+    }
+    if (supplied) {
+        for (const gateway of gateways.map(normalizeIp)) {
+            if (explicitlyTrustsAddress(resolved.UTXO_TRACKER_RATE_LIMIT_TRUSTED_IPS, gateway)) {
+                logger.warn('An exact trusted-peer entry explicitly exempts bridge gateway ' + gateway + '.')
+            }
+        }
+    }
+    return resolved
+}
+
+// Reject implausible depths that would trust client-written forwarding entries.
 const MAX_TRUST_PROXY_HOPS = 10
 
-// How many reverse proxies sit in front of the tracker, as handed to Express's
-// `trust proxy`. req.ip is the per-IP limiter's key, and `trust proxy: N` makes
-// req.ip the N-th entry from the right of X-Forwarded-For. The port is normally
-// published directly with no fronting proxy, so any N > 0 lets a direct caller
-// write that entry itself and pick a fresh limiter bucket per request. The
-// default is therefore 0 (trust no X-Forwarded-For; key on the socket peer);
-// a deployment behind N proxies sets UTXO_TRACKER_TRUST_PROXY_HOPS=N.
+// Express selects req.ip from the right of X-Forwarded-For by this proxy depth.
+// A directly published tracker therefore defaults to 0 trusted hops.
 function resolveTrustProxyHops(raw) {
     const hops = intKnob('UTXO_TRACKER_TRUST_PROXY_HOPS', raw, { fallback: 0, min: 0 })
     if (hops <= MAX_TRUST_PROXY_HOPS) return hops
@@ -155,40 +191,25 @@ function resolveTrustProxyHops(raw) {
 }
 
 function installBaseMiddleware(app, config) {
-    // Ahead of every middleware below; rationale at installUnmatchedRouteLabel.
     config.installUnmatchedRouteLabel(app)
-    // Use Helmet to increase security
     app.use(helmet())
-    // The JSON body parser is NOT installed here: see createApp.
-    // CORS disabled by default. CORS_ORIGIN is a comma-separated ALLOWLIST, not a
-    // single origin: handing `cors` the raw string makes it echo that string
-    // verbatim to every caller, a multi-value header no browser accepts, so every
-    // listed origin is blocked while the header reads as configured. Parsing is
-    // what makes the list work; see src/server/cors_origin.js.
+    // The body parser is installed in createApp. Parse the CORS allowlist here.
+    // Passing the raw comma-separated string would produce an invalid response header.
     app.use(cors({ origin: parseCorsOrigin(config.CORS_ORIGIN) }))
-    // Trust exactly as many proxy hops as the deployment declares (default 0),
-    // so the rate limiter keys on an address the caller cannot choose; see
-    // resolveTrustProxyHops.
+    // Keep the limiter key independent of caller-written forwarding entries.
     const trustProxyHops = resolveTrustProxyHops(config.UTXO_TRACKER_TRUST_PROXY_HOPS)
     app.set('trust proxy', trustProxyHops)
-    // Per-IP rate limit on every route (REST reads + JSON-RPC). The REST read
-    // routes in src/api/routes.js carry no auth of their own, so anything that can reach the
-    // port could otherwise drive unbounded backing-DB work. Mirrors the per-IP
-    // limiter every peer service front-loads (explorer/hub/decoder/encoder);
-    // override the 500 rpm default with UTXO_TRACKER_RATE_LIMIT_RPM.
+    // Limit every REST and JSON-RPC route per IP. Trusted service peers retain
+    // the downstream concurrency caps but do not share one request budget.
     const rateLimitWindowMs = 60 * 1000
     const rateLimitRpm = resolveRateLimitRpm(config.UTXO_TRACKER_RATE_LIMIT_RPM)
     app.use(rateLimit({
         windowMs: rateLimitWindowMs,
         limit: rateLimitRpm,
+        skip: trustedPeerSkip(config),
         standardHeaders: true,
         legacyHeaders: false,
-        // With no trusted hop, an X-Forwarded-For header is caller noise that is
-        // ignored; skip the library's once-per-process warning about it.
         validate: { xForwardedForHeader: trustProxyHops > 0 },
-        // A bare `message` option sends the 429 and logs nothing, so a caller
-        // the limiter starves leaves no trace here; the handler sends the same
-        // body and logs a refusal count once per window.
         handler: limitedHandler({
             service: 'UTXO tracker',
             name: 'per-IP',
@@ -201,33 +222,13 @@ function installBaseMiddleware(app, config) {
     }))
 }
 
-// Global in-flight concurrency cap. The per-IP limiter in installBaseMiddleware
-// keys on the client IP, so a stampede spread across thousands of distinct IPs never
-// trips it while still driving unbounded concurrent LevelDB scans (an
-// /utxos/:address read walks the address index). This caps how many
-// requests are being served at any instant across ALL callers and sheds
-// the excess with an immediate 429 instead of queueing it behind an
-// already-saturated store. Override with
-// UTXO_TRACKER_MAX_CONCURRENT_REQUESTS; 0 disables the cap.
-//
-// GET /status is the readiness probe Docker and the monitors poll, so it
-// must stay answerable while the main gate sheds: a tracker that 429s its
-// own healthcheck gets restarted instead of being allowed to shed. It gets
-// a small private reserve rather than a blanket exemption, because it still
-// does a LevelDB read and an uncapped exempt route is just where the
-// stampede would move next.
+// Cap concurrent store scans globally because per-IP limiting cannot stop distributed load; shed excess immediately.
+// UTXO_TRACKER_MAX_CONCURRENT_REQUESTS overrides the cap, and zero disables it.
+// Keep /status in a bounded private reserve so readiness survives shedding without uncapped database work.
 function installConcurrencyGates(app, config) {
-    // Must match exactly the set Express routes to the `/status` handler in
-    // src/api/sync_status.js. Under the default routing options the app runs
-    // with, a bare `app.get` also answers HEAD, a trailing slash, and any letter
-    // case, so a stricter predicate here admits those variants on the MAIN gate while the handler
-    // is wrapped in probeGate.hold(): hold() finds no slot under its own gate's
-    // key, degrades to a pass-through, and the main slot is freed by the socket
-    // 'close' leg while the LevelDB read is still running (item 7712). Same
-    // root cause, second symptom: a HEAD healthcheck charged to the 100-slot
-    // main cap can be shed with 429, which is the restart thrash the reserve
-    // exists to prevent. Changing this route, adding a /status alias, or
-    // enabling strict/case-sensitive routing means changing both sites.
+    // Probe detection must match Express routing: GET or HEAD, optional trailing slash, and case-insensitive /status.
+    // A stricter predicate can enter both gates, release the main slot early, and shed readiness traffic.
+    // Route aliases or strict or case-sensitive routing must update this predicate with the handler.
     const probePath = /^\/status\/?$/i
     const isProbe = (req) => (req.method === 'GET' || req.method === 'HEAD') && probePath.test(req.path)
     const busyBody = { error: 'Server busy, retry shortly', code: 'SERVER_BUSY' }
@@ -248,13 +249,31 @@ function installConcurrencyGates(app, config) {
     return { probeGate, requestGate }
 }
 
-// Prometheus /metrics plus a structured log shim, both DEFAULT OFF.
-// Nothing is registered and no timer starts unless METRICS_ENABLED (and, for
-// log shipping, LOG_SHIP_ENABLED + LOG_SHIP_URL) are set. Wired AFTER the
-// rate limiter and concurrency gates on purpose: an enabled scrape endpoint
-// sheds like every other route. The request-timing middleware hoists itself
-// to the front of the stack so it still measures every request, including the
-// middleware wired before it. See src/observability/README.md.
+function installBodyByteGate(app, config) {
+    const limit = intKnob('UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES', config.UTXO_TRACKER_MAX_IN_FLIGHT_BODY_BYTES,
+        { fallback: DEFAULT_IN_FLIGHT_BODY_BYTES, min: JSON_BODY_LIMIT_BYTES,
+            warnSuffix: 'A smaller budget cannot admit one non-empty request body.' })
+    const isTrusted = trustedPeerSkip(config)
+    const maxBytesPerSource = intKnob('UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE',
+        config.UTXO_TRACKER_MAX_BODY_BYTES_PER_SOURCE,
+        { fallback: Math.max(JSON_BODY_LIMIT_BYTES, Math.floor(limit / 8)), min: 0 })
+    const configuredReserve = intKnob('UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE',
+        config.UTXO_TRACKER_TRUSTED_BODY_BYTES_RESERVE,
+        { fallback: Math.floor(limit / 8), min: 0 })
+    const gate = concurrencyGate.createBodyByteGate({
+        limit,
+        maxBodyBytes: JSON_BODY_LIMIT_BYTES,
+        maxBytesPerSource,
+        trustedReserveBytes: isTrusted.configured ? configuredReserve : 0,
+        readTimeoutMs: intKnob('UTXO_TRACKER_BODY_READ_TIMEOUT_MS', config.UTXO_TRACKER_BODY_READ_TIMEOUT_MS,
+            { fallback: 10000, min: 1 }),
+        isTrusted
+    })
+    app.use(gate)
+}
+
+// Metrics and log shipping remain opt-in, and the scrape endpoint must stay behind rate and concurrency gates.
+// Request timing hoists to the front so it includes middleware installed earlier.
 function installMetrics(app, tracker, config, gates) {
     let trackerVersion = ''
     try { trackerVersion = require('../../package.json').version } catch { /* version label is cosmetic */ }
@@ -262,22 +281,13 @@ function installMetrics(app, tracker, config, gates) {
         service: 'xchain-utxo-tracker', version: trackerVersion,
         coin: config.COIN || '', network: config.NETWORK || ''
     })
-    // Sync-freshness heartbeat. Commit recency, halt state and reorg counters
-    // live in get_sync_status / GET /status only, so a wedged or halted tracker
-    // leaves no trace on the scrape and is undetectable if that polling rail
-    // itself regresses. Registration is unconditional: the registry is always
-    // built and only the /metrics route is gated, so the series exist even where
-    // METRICS_ENABLED is off; their values come from a scrape-time collector, so
-    // they are sampled only once something scrapes. See
-    // src/server/utxo_tracker_metrics.js.
+    // Always register scrape-time commit recency, halt, and reorg metrics so status-poll failures cannot hide them.
+    // Only /metrics exposure is gated; collection occurs when something scrapes.
     installUtxoTrackerMetrics(observability, tracker, gates)
 }
 
-// Last middleware: body-parser failures (bad JSON, oversize body) and router
-// param-decode failures (bad percent-escape) carry a 4xx status and would
-// otherwise reach Express's default handler, which renders an HTML page with the
-// stack and filesystem paths when NODE_ENV is unset. Answer every error with a
-// bounded JSON body instead; client faults are not logged at error level.
+// Last middleware must replace Express error pages, which can expose stacks and paths, with bounded JSON.
+// Preserve parser and route-decode 4xx responses without logging client faults at error level.
 function installErrorHandler(app) {
     // Express identifies an error handler by its four-argument arity.
     // eslint-disable-next-line no-unused-vars
@@ -298,10 +308,8 @@ function installErrorHandler(app) {
     })
 }
 
-// Records the block loop each launch starts. The admin RPCs relaunch the loop and
-// drop the promise they get back, so the shutdown drain reads the current one from
-// here. Once shutdown has begun a relaunch is refused, since a loop started then
-// would run on past the stores the drain is about to close.
+// Track the loop replaced by admin relaunches so shutdown drains the current promise.
+// Refuse relaunch after shutdown starts so no loop outlives the stores being closed.
 function createLoopRecorder(launchTracker) {
     const recorder = { current: undefined, closing: false }
     recorder.launch = typeof launchTracker !== 'function' ? launchTracker : (tracker) => {
@@ -320,6 +328,9 @@ function listen(app, tracker, loops, config) {
         logger.info('API listening on port ' + config.UTXO_TRACKER_API_PORT)
         logger.info(memoryBudget.describe(config.BULK_SYNC_RAM_BUDGET))
     })
+    // Node's defaults let one slow client hold a request socket for five minutes.
+    server.requestTimeout = 30 * 1000
+    server.headersTimeout = 15 * 1000
     const drain = createTrackerDrain({ tracker, server, loopSettled: () => loops.current })
     const shutdown = createShutdown({
         drain: () => { loops.closing = true; return drain() },
@@ -348,8 +359,9 @@ function createApp(config){
     const loops = createLoopRecorder(config.launchTracker)
     appLoops.set(app, loops)
     installBaseMiddleware(app, config)
-    // Parse ahead of the gates, raise parse errors behind them: see splitBodyParser.
-    const bodyParse = concurrencyGate.splitBodyParser(express.json())
+    // Reserve body bytes before parsing, then parse ahead of the request gates.
+    installBodyByteGate(app, config)
+    const bodyParse = concurrencyGate.splitBodyParser(express.json({ limit: JSON_BODY_LIMIT_BYTES }))
     app.use(bodyParse.parse)
     const { probeGate, requestGate } = installConcurrencyGates(app, config)
     app.use(bodyParse.raise)
@@ -378,10 +390,11 @@ function createApp(config){
 
 //Start the tracker
 async function startApi(config){
+    config = resolveServicePeerConfig(config)
     const app = createApp(config)
     const tracker = appTrackers.get(app)
     const loops = appLoops.get(app)
     loops.launch(tracker)
     listen(app, tracker, loops, config)
 }
-module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, installBaseMiddleware, createLoopRecorder }
+module.exports = { parsePageOpts, createApp, startApi, resolveRateLimitRpm, resolveTrustProxyHops, resolveTrustedPeers, resolveServicePeerConfig, installBaseMiddleware, createLoopRecorder }

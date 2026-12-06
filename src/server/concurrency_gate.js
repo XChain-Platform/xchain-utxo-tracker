@@ -36,6 +36,7 @@
 // The one strict numeric reader (see src/config/env_int.js for why parseInt is not it).
 const { readInt } = require('../config/env_int');
 const { getLogger } = require('../observability');
+const bodyByteGate = require('./body_byte_gate');
 const logger = getLogger();
 
 // Parse a cap from the environment. A missing or unparseable value keeps the
@@ -246,6 +247,7 @@ function splitBodyParser(parser){
     const PARSE_ERROR = Symbol('bodyParseError');
     return {
         parse: (req, res, next) => parser(req, res, (err) => {
+            if (bodyByteGate.releaseBodyReservation(req)) return;
             if(err) req[PARSE_ERROR] = err;
             next();
         }),
@@ -253,4 +255,9 @@ function splitBodyParser(parser){
     };
 }
 
-module.exports = { createConcurrencyGate, resolveLimit, splitBodyParser };
+module.exports = {
+    createConcurrencyGate,
+    createBodyByteGate: bodyByteGate.createBodyByteGate,
+    resolveLimit,
+    splitBodyParser
+};

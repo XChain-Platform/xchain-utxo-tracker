@@ -23,6 +23,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const { resolveUndoBlocks, DEFAULT_UNDO_BLOCKS, MAX_SAFE_UNDO_BLOCKS } = require('../../src/chain/undo_blocks');
+const XChainUtxoTracker = require('../../src/XChainUtxoTracker');
 
 describe('resolveUndoBlocks opts validation', function () {
   let consoleErrorStub;
@@ -193,6 +194,8 @@ describe('undo-blocks enforces network-specific safety ceilings', function () {
     }
     expect(safeUndoBlocksCeiling('litecoin-mainnet')).to.equal(MAX_SAFE_UNDO_BLOCKS);
     expect(safeUndoBlocksCeiling('litecoin-testnet')).to.equal(5006);
+    expect(safeUndoBlocksCeiling('bitcoin-testnet')).to.equal(5006);
+    expect(safeUndoBlocksCeiling('dogecoin-testnet')).to.equal(MAX_SAFE_UNDO_BLOCKS);
   });
 
   it('refuses a network with no net suffix rather than guessing a net', function () {
@@ -225,11 +228,25 @@ describe('undo-blocks per-network window: the coin override and the lockstep war
     expect(resolveUndoBlocks('bitcoin-mainnet')).to.equal(60);
   });
 
-  it('the lockstep guard still fires on a testnet window pushed past the ceiling', function () {
-    process.env[KEY] = String(MAX_SAFE_UNDO_BLOCKS + 1);
-    expect(resolveUndoBlocks('bitcoin-testnet')).to.equal(MAX_SAFE_UNDO_BLOCKS + 1);
-    expect(errorStub.args.join('\n')).to.match(/exceeds the decoder dispenser-expiry safe depth/);
-    expect(errorStub.args.join('\n')).to.match(/bitcoin-testnet/);
+  // BTC testnet carries the deliberate 5000-block override under its own 5006 ceiling.
+  it('the live BTC testnet 5000-block override sits inside its ceiling and does not warn', function () {
+    process.env[KEY] = '5000';
+    expect(resolveUndoBlocks('bitcoin-testnet')).to.equal(5000);
+    expect(errorStub.called).to.equal(false);
+  });
+
+  it('the lockstep guard still fires on a BTC testnet window pushed past its ceiling', function () {
+    process.env[KEY] = '5007';
+    expect(resolveUndoBlocks('bitcoin-testnet')).to.equal(5007);
+    expect(errorStub.args.join('\n')).to.match(/exceeds the decoder dispenser-expiry safe depth \(5006\)/);
+  });
+
+  it('the lockstep guard still fires on a standard-ceiling testnet window pushed past 126', function () {
+    process.env.XCHAIN_UNDO_BLOCKS_DOGE = String(MAX_SAFE_UNDO_BLOCKS + 1);
+    try {
+      expect(resolveUndoBlocks('dogecoin-testnet')).to.equal(MAX_SAFE_UNDO_BLOCKS + 1);
+      expect(errorStub.args.join('\n')).to.match(/dogecoin-testnet/);
+    } finally { delete process.env.XCHAIN_UNDO_BLOCKS_DOGE; }
   });
 });
 
@@ -313,4 +330,71 @@ describe('resolveUndoBlocks env-override validation (item 7714)', function () {
     process.env[KEY] = '1.5';
     expect(resolveUndoBlocks('dogecoin-mainnet', 30)).to.equal(30);
   });
+});
+
+function levelNotFound() {
+  return Object.assign(new Error('Key not found in database'), { notFound: true, code: 'LEVEL_NOT_FOUND' });
+}
+function reorgTracker(name, blocks) {
+  return Object.assign(new XChainUtxoTracker('bitcoin-regtest', '127.0.0.1', '18443', 'user', 'pass', name, false), {
+    undoBlocks: blocks.length,
+    undoWindowWatermark: blocks.length,
+    lastBlocks: blocks.slice()
+  });
+}
+async function refusesSeededDivergence() {
+  const blocks = ['01', '02', '03'].map((byte) => byte.repeat(32));
+  const tracker = reorgTracker('seeded-window', blocks);
+  const seedMarkerKey = Buffer.concat([Buffer.from('M'), Buffer.alloc(32)]);
+  tracker.connector = { getBlockHash: async () => 'ff'.repeat(32) };
+  let mutationCount = 0;
+  tracker.db = {
+    db: { get: async (key) => {
+      if (key.equals(seedMarkerKey)) return Buffer.concat([Buffer.from(blocks[2], 'hex'), Buffer.alloc(8)]);
+      throw levelNotFound();
+    } },
+    getLastBlockHeight: async () => 102,
+    getLastBlockHash: async () => blocks[2],
+    getBlock: async () => ({ h: 102, ph: blocks[1] }),
+    beginTransaction: async () => { mutationCount++; },
+    deleteBlock: async () => { mutationCount++; }
+  };
+  let err;
+  try { await tracker.verifyReorg(); } catch (e) { err = e; }
+  expect(err).to.be.an('error');
+  expect(err.message).to.match(/undo window is EMPTY at entry/);
+  expect(XChainUtxoTracker.isUnrecoverableReorg(err)).to.equal(true);
+  expect(mutationCount).to.equal(0);
+}
+
+async function acceptsUnmarkedWindow() {
+  const blocks = ['01', '02', '03'].map((byte) => byte.repeat(32));
+  const tracker = reorgTracker('unmarked-window', blocks);
+  let height = 102;
+  let hash = blocks[2];
+  let mutationCount = 0;
+  tracker.connector = { getBlockHash: async (index) => index === 102 ? 'ff'.repeat(32) : blocks[1] };
+  tracker.removeFromLastBlocks = async () => { tracker.lastBlocks.pop(); };
+  tracker.db = {
+    db: { get: async () => { throw levelNotFound(); } },
+    getLastBlockHeight: async () => height,
+    getLastBlockHash: async () => hash,
+    getBlock: async () => hash === blocks[2] ? { h: 102, ph: blocks[1] } : { h: 101, ph: blocks[0] },
+    beginTransaction: async () => { mutationCount++; },
+    removeOutputScriptsInBlock: async () => {},
+    processDeletedOutputs: async () => {},
+    removeCreatedOutputsInBlock: async () => {},
+    removeHistoryInBlock: async () => {},
+    deleteBlock: async () => {},
+    setLastBlockHash: async (next) => { hash = next; },
+    setLastBlockHeight: async (next) => { height = next; },
+    endTransaction: async () => {}
+  };
+  expect(await tracker.verifyReorg()).to.equal(true);
+  expect(mutationCount).to.equal(1);
+}
+
+describe('verifyReorg bulk-seeded undo window', function () {
+  it('refuses a divergence in seeded N entries before any rollback mutation', refusesSeededDivergence);
+  it('keeps the existing rollback budget when the seed marker is absent', acceptsUnmarkedWindow);
 });

@@ -30,6 +30,7 @@ const { leftAntiJoin } = require('../../../src/bulk_sync/merger/streaming_join.j
 const { deriveKeys }   = require('../../../src/bulk_sync/merger/derive_keys.js');
 const { loadKeys }     = require('../../../src/bulk_sync/merger/loader.js');
 const { resumeArgsForWorkDir } = require('../../../src/bulk_sync/orchestrator/file_ops.js');
+const { parseCompleteMarker, writePhaseMarker } = require('../../../src/bulk_sync/orchestrator/phase_markers.js');
 const LevelUpStore     = require('../../../src/store/level_up_db.js');
 const { STORE_LAYOUT_VERSION } = require('../../../src/store/level_up_db/constants.js');
 
@@ -191,6 +192,9 @@ describe('Regression (bulk-sync): resuming a work dir across the txid format cha
     it('resumes current-format parse output with --skip-parse', function () {
         const work = workDirWith('XCHNOUT2');
         const lines = [];
+        writePhaseMarker(path.join(work, 'parsed'), parseCompleteMarker({
+            network: 'bitcoin-mainnet', from: 0, to: null,
+        }, { chain: true, merkle: true, firstHeight: 0, lastHeight: 99 }));
         expect(resumeArgsForWorkDir(work, (l) => lines.push(l))).to.deep.equal(['--skip-parse']);
         expect(fs.existsSync(work)).to.equal(true);
     });
