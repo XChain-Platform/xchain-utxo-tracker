@@ -14,8 +14,7 @@
 // The tracker constructor must call coins.verifyConsensusPin(<net>) fail-closed
 // BEFORE it reads the WIRE_FORMAT auxPow decision or opens any DB, so a drifted
 // or partially re-vendored coin bundle halts instead of fetching and stripping
-// block bytes under divergent network params once a pin is armed. The mainnet
-// pin is null today, so the live mainnet check is a no-op.
+// block bytes under divergent network params once a pin is armed.
 //
 // The standalone bulk seeder (src/bulk_sync/dump.js) is its own process and is
 // covered here too: it never constructs a tracker, so the constructor check
@@ -25,12 +24,33 @@ const { expect } = require('chai');
 const sinon = require('sinon');
 const fs = require('fs');
 const path = require('path');
+const Module = require('module');
 
 const XChainUtxoTracker = require('../../src/XChainUtxoTracker');
 const coins = require('../../src/coins');
 
 function makeTracker(networkKey) {
     return new XChainUtxoTracker(networkKey, '127.0.0.1', '8332', 'u', 'p', 'db-consensus-pin-boot', false);
+}
+
+function loadCoinsWithTamperedMainnetCoin(tick) {
+    const indexPath = require.resolve('../../src/coins');
+    const bundled = require(`../../src/coins/${tick}.js`);
+    const tampered = JSON.parse(JSON.stringify(bundled));
+    tampered.networks.mainnet.firstBlock += 1;
+
+    const originalLoad = Module._load;
+    delete require.cache[indexPath];
+    try {
+        Module._load = function (request, parent, isMain) {
+            if (parent && parent.filename === indexPath && request === `./${tick}.js`) return tampered;
+            return originalLoad.call(this, request, parent, isMain);
+        };
+        return require(indexPath);
+    } finally {
+        Module._load = originalLoad;
+        delete require.cache[indexPath];
+    }
 }
 
 describe('utxo-tracker boot consensus-pin verification', function () {
@@ -42,13 +62,22 @@ describe('utxo-tracker boot consensus-pin verification', function () {
         expect(makeTracker('litecoin-testnet').consensusNetwork).to.equal('testnet');
     });
 
-    it('verifyConsensusPin skips on the (currently null) mainnet pin', function () {
-        expect(coins.verifyConsensusPin('mainnet')).to.deep.equal({ ok: true, skipped: true });
+    it('accepts the shipped mainnet coin files without skipping verification', function () {
+        expect(coins.verifyConsensusPin('mainnet')).to.deep.equal({ ok: true, skipped: false });
     });
 
-    it('passes on the vendored bundle for every armed network', function () {
-        for (const net of coins.NETWORKS) coins.verifyConsensusPin(net);
+    it('passes on the vendored bundle for every network', function () {
+        for (const net of coins.NETWORKS)
+            expect(coins.verifyConsensusPin(net)).to.deep.equal({ ok: true, skipped: false });
     });
+
+    for (const tick of coins.ALLOWED_COINS) {
+        it(`refuses a tampered ${tick} mainnet consensus subset`, function () {
+            const tamperedCoins = loadCoinsWithTamperedMainnetCoin(tick);
+            expect(() => tamperedCoins.verifyConsensusPin('mainnet'))
+                .to.throw(`CONSENSUS CONFIG PIN MISMATCH for ${tick}/mainnet`);
+        });
+    }
 
     it('halts fail-closed on a pin mismatch, before any node connector or DB handle', function () {
         const stub = sinon.stub(coins, 'verifyConsensusPin')
