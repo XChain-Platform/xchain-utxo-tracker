@@ -81,7 +81,7 @@ describe('bulk-sync phase completion markers @unit', function () {
 
     it('writes phase markers only after each phase completes', async function () {
         const runArgs = args({ out: root })
-        const dirs = { dumps: path.join(root, 'dumps'), parsed: path.join(root, 'parsed') }
+        const dirs = { dumps: path.join(root, 'dumps'), parsed: path.join(root, 'parsed'), merge: path.join(root, 'merge') }
         fs.mkdirSync(dirs.dumps, { recursive: true })
         const xdmp = path.join(dirs.dumps, 'blocks-0-99.xdmp')
         const io = {

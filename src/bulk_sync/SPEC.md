@@ -272,13 +272,22 @@ itself (implementation: `merger/resume-manifest.js`):
   are self-describing.** Their 64-byte header (layout above) carries
   magic/chain/net/firstHeight/lastHeight/recordCount/recordSize.
   `validateConcatArtifact` re-derives identity from the header and checks it
-  against the run's requested `{chain, net, from, to}` plus internal
-  consistency (`fileSize - 64 == recordCount * recordSize`; a
-  `recordSize` of 0 is treated as a legacy/foreign artifact and rejected).
+  against the run's requested `{chain, net, from, to}`, the magic of the
+  stream that belongs at that path, the current format version, and internal
+  consistency. For the fixed-record streams that is
+  `fileSize - 64 == recordCount * recordSize`, and a `recordSize` of 0 is
+  treated as a legacy/foreign artifact and rejected. `all-meta.dat` holds
+  variable-length block records, so its `recordSize` must be 0 and the
+  records are walked by `tx_count`: one per height from firstHeight to
+  lastHeight, `recordCount` in all, ending exactly at end of file.
   In tip mode `to` is resolved dynamically, so only the start height is
   checked. The orchestrator additionally cross-checks that the three concat
   files agree on the range with each other, since a partial crash can leave
-  one file from an older run. No sidecar needed.
+  one file from an older run. No per-file sidecar is needed.
+  A header cannot tell which parse produced a file, so reuse also requires
+  the completed-concat record `merge/.complete`: the parse phase marks it
+  stale before any worker writes, and the concat rewrites it after all three
+  files are in place. Artifacts without that record are rebuilt.
 - **Sorted intermediates (`*-sorted.dat`) are headerless** (the external
   sort strips the 64-byte header), so each gets a JSON sidecar
   `<artifact>.manifest.json` written tmp -> fsync -> rename only AFTER the
