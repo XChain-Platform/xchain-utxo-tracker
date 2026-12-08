@@ -1,20 +1,5 @@
 {
   "titleSets": {
-    "0212006cb7b8151c": [
-      "API GET /balance/:address returns 0 for empty UTXOs",
-      "API GET /balance/:address returns balance as number",
-      "API GET /firstseen/:address returns first-seen height",
-      "API GET /firstseen/:address returns null for unknown address",
-      "API GET /info/:address returns balance info object",
-      "API GET /utxos/:address returns 500 on error",
-      "API GET /utxos/:address returns UTXO array",
-      "API get_sync_status reports a halted tracker at lag 2 as not synced",
-      "API mempool readiness signal evaluates readiness per request (not cached at startup)",
-      "API mempool readiness signal floors readiness on an orphaned view even while isSynced() reports true",
-      "API mempool readiness signal reports false while the tracker is still reconverging",
-      "API mempool readiness signal sets X-Mempool-Ready: true on all three address endpoints when synced",
-      "production app gate serves the production UTXO route"
-    ],
     "034cc446256d290e": [
       "BlockchainConnector getBlockWithoutAuxPow does not strip when header is exactly 160 hex chars and no AuxPoW version bit",
       "BlockchainConnector getBlockWithoutAuxPow strips AuxPoW by structural parse when getblockheader returns 160 chars but AuxPoW bit is set (Dogecoin Core 1.14)",
@@ -40,6 +25,16 @@
       "bulk-sync env validation @regression routes every BULK_SYNC_* numeric knob through the validator",
       "bulk-sync env validation @regression stringifies the validated knobs for the orchestrator argv"
     ],
+    "052b5820aeec09d8": [
+      "observability log shipper credential scrub rework closes credential shapes the baseline grammar ships",
+      "observability log shipper credential scrub rework keeps the baseline output for key values that end at a comma or brace",
+      "observability log shipper credential scrub rework leaves posture warnings, auth gate notes and prose readable",
+      "observability log shipper credential scrub rework matches the baseline inline pass exactly on seeded random text",
+      "observability log shipper credential scrub rework pins the baseline key grammar the scrubber builds on",
+      "observability log shipper credential scrub rework redacts every key name and value form the baseline grammar redacts",
+      "observability log shipper credential scrub rework scrubs adversarial 64 KiB strings in linear time on the message and field paths",
+      "observability log shipper credential scrub rework scrubs credential text carried in string fields"
+    ],
     "05a9674828c0064e": [
       "XChainUtxoTracker (more) parseTxInputs (additional) calls insertInputHint when addHints=true",
       "XChainUtxoTracker (more) parseTxInputs (additional) calls removeOutputWithInput when removeSpent=true",
@@ -51,6 +46,20 @@
       "Regression (bulk-sync): removeSpent defaults to the live-parity prefix set emits and loads T/I/J only on an explicit removeSpent:false, one I and one J per spend",
       "Regression (bulk-sync): removeSpent defaults to the live-parity prefix set orchestrator parseArgs rejects --no-remove-spent and keeps --remove-spent",
       "Regression (bulk-sync): removeSpent defaults to the live-parity prefix set run_loader.js loads an orchestrator (removeSpent:true) seed into a fresh DB with no T/I/J"
+    ],
+    "06449b1c4d86a7ef": [
+      "LevelUpDb tx block index (T prefix) deletes T, X and Y for a transaction with no output index on rollback",
+      "LevelUpDb tx block index (T prefix) deletes a 32-byte T record that has no Y recovery record on rollback",
+      "LevelUpDb tx block index (T prefix) deletes indexed and outputless transactions together on rollback",
+      "LevelUpDb tx block index (T prefix) deletes the T record for every tx in a block on rollback",
+      "LevelUpDb tx block index (T prefix) keeps a live block's mapping when a different, later block whose tx shares the same 8-byte prefix is rolled back",
+      "LevelUpDb tx block index (T prefix) reports the store's own committed tip even when it is stale relative to the found tx",
+      "LevelUpDb tx block index (T prefix) returns block_hash, block_height and sync on an exact hit",
+      "LevelUpDb tx block index (T prefix) returns null for a different txid sharing the stored 8-byte prefix",
+      "LevelUpDb tx block index (T prefix) returns null for a legacy pre-migration record with no stored full txid",
+      "LevelUpDb tx block index (T prefix) returns null for a malformed txid instead of throwing",
+      "LevelUpDb tx block index (T prefix) returns null for a txid that was never indexed",
+      "LevelUpDb tx block index (T prefix) returns null when the tx's own block record no longer exists"
     ],
     "06a94834aca5941f": [
       "XChainUtxoTracker (more) satoshiToDecimalString converts 1 BTC (100000000 sat)",
@@ -65,6 +74,9 @@
       "getAddressType LTC test-network P2SH version 0x3a keeps the 0x3a form unknown on LTC mainnet and DOGE",
       "getAddressType LTC test-network P2SH version 0x3a labels the Q form and the 0xc4 form of one hash160 alike on rltc",
       "getAddressType LTC test-network P2SH version 0x3a labels the Q form and the 0xc4 form of one hash160 alike on tltc"
+    ],
+    "07855a3687cf6433": [
+      "snapshot packing leaves a leftover staging directory out of the archive and keeps the store"
     ],
     "0825e9586939eddf": [
       "validateBootstrapArchiveOrThrow LevelDB content gating accepts a store whose CURRENT/MANIFEST sort past the first ten members",
@@ -93,6 +105,39 @@
     "084f5559667360c6": [
       "Regression: get_tx_block reads its row and its tip label under the store lock holds a block commit back until the tx row and its tip label are read"
     ],
+    "09242ecb93f50f29": [
+      "utxo-tracker sync-freshness metrics drops a cleared node tip and republishes the next known height",
+      "utxo-tracker sync-freshness metrics exposes the undo window size and its current depth",
+      "utxo-tracker sync-freshness metrics floors synced when the tracker is halted with its latch still raised",
+      "utxo-tracker sync-freshness metrics judges node-RPC staleness at scrape time, not at registration",
+      "utxo-tracker sync-freshness metrics leaves the commit series absent until the first commit",
+      "utxo-tracker sync-freshness metrics mirrors pointer repairs without double-counting across scrapes",
+      "utxo-tracker sync-freshness metrics mirrors the lifetime reorg counter without double-counting across scrapes",
+      "utxo-tracker sync-freshness metrics publishes both gates on the scrape, labelled by gate",
+      "utxo-tracker sync-freshness metrics publishes the halt state a stopped tracker would otherwise only tell /status",
+      "utxo-tracker sync-freshness metrics reads not-stale and withholds the heartbeat before the first node-tip read",
+      "utxo-tracker sync-freshness metrics reads shed live at scrape time and never adds it to itself",
+      "utxo-tracker sync-freshness metrics reads the live tracker at scrape time, so a stalled poll shows a frozen stamp",
+      "utxo-tracker sync-freshness metrics refuses to register without a registry at all",
+      "utxo-tracker sync-freshness metrics registers nothing without a tracker",
+      "utxo-tracker sync-freshness metrics registers the tracker series alone when no gates are passed",
+      "utxo-tracker sync-freshness metrics renders the commit heartbeat in epoch SECONDS on the scrape surface",
+      "utxo-tracker sync-freshness metrics shows a loop hung at the tip as node_rpc_stale while synced and halted still read healthy",
+      "utxo-tracker sync-freshness metrics still registers the series when metrics are off, where only the endpoint is gated",
+      "utxo-tracker sync-freshness metrics survives a tracker whose fields are still null or -1"
+    ],
+    "0968a9b8f5229b85": [
+      "staged restore discards a staging directory left by an interrupted restore",
+      "staged restore node-tip guard preserves prior behavior when the node tip cannot be read",
+      "staged restore node-tip guard refuses a staged store above a non-IBD node before touching the live store",
+      "staged restore node-tip guard refuses signed metadata above a non-IBD node before extraction",
+      "staged restore node-tip guard restores above a node in initial block download because the tracker waits",
+      "staged restore refuses a layout 1 archive before the wipe and keeps the live store",
+      "staged restore refuses an archive from a newer layout than this tracker reads",
+      "staged restore refuses an archive whose store holds no data",
+      "staged restore replaces the live store with a layout 2 archive and leaves no staging directory",
+      "staged restore restores an archive that carries a leftover staging directory in its root"
+    ],
     "0d9b037a95a3559c": [
       "classic-level backend behaviour contract get() returns undefined for a missing key (does not throw)",
       "classic-level backend behaviour contract getMany() returns undefined for misses and values for hits, preserving order",
@@ -100,31 +145,6 @@
       "classic-level backend behaviour contract iterator reflects a consistent snapshot despite a concurrent delete",
       "classic-level backend behaviour contract range scan with a 12-byte 0xFF upper bound includes keys ending in 0xFF",
       "classic-level backend behaviour contract round-trips a zero-length value as a 0-length Buffer (not a deletion)"
-    ],
-    "0f2abe37f99c5a17": [
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.18.0",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins brace-expansion at or above 5.0.9",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins fast-uri at or above 3.1.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins form-data at or above 4.0.6",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins ip-address at or above 10.3.1",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins js-yaml at or above 4.3.1",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins serialize-javascript at or above 7.0.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins shell-quote at or above 1.9.0",
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins tmp at or above 0.2.6",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.18.0",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every brace-expansion entry in package-lock.json is at or above 5.0.9",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every fast-uri entry in package-lock.json is at or above 3.1.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every form-data entry in package-lock.json is at or above 4.0.6",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every ip-address entry in package-lock.json is at or above 10.3.1",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every js-yaml entry in package-lock.json is at or above 4.3.1",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every serialize-javascript entry in package-lock.json is at or above 7.0.5",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every shell-quote entry in package-lock.json is at or above 1.9.0",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every tmp entry in package-lock.json is at or above 0.2.6",
-      "Security: remediated dependency advisories @regression @tier4 ADV-3: minimatch can still brace-expand through the overridden brace-expansion",
-      "Security: remediated dependency advisories @regression @tier4 ADV-4: brace-expansion survives the CVE-2026-14257 unbounded-length input",
-      "Security: remediated dependency advisories @regression @tier4 ADV-5: the installed axios reports a patched runtime version"
     ],
     "0f61be1a448d676f": [
       "Boundary: Balance precision with large values aggregates multiple large-value UTXOs precisely",
@@ -147,6 +167,11 @@
     ],
     "10fcfbe89e8dd3ad": [
       "mempool replacement and reorg invariants spends the exact full-txid outpoint when two transactions share a stored prefix"
+    ],
+    "1239fb24ce6b47e0": [
+      "bootstrap restore node-tip verdict accepts a node at or above the archive height",
+      "bootstrap restore node-tip verdict refuses only when a non-IBD node is below the archive",
+      "bootstrap restore node-tip verdict returns unknown for an unusable archive height or node response"
     ],
     "126c4ea0735e2746": [
       "Regression: address reads never straddle a block flush a block commit that cleans mined mempool rows moves the mempool epoch",
@@ -243,11 +268,6 @@
       "computeFreshness returns null lag (not 0) when nothing is indexed yet",
       "computeFreshness returns null lag when the node tip is unknown"
     ],
-    "1a217970c59955b6": [
-      "tracker per-IP rate limiter and X-Forwarded-For a declared hop count still gives each forwarded client its own bucket",
-      "tracker per-IP rate limiter and X-Forwarded-For a forged X-Forwarded-For does not grant a fresh bucket when no hop count is set",
-      "tracker per-IP rate limiter and X-Forwarded-For resolves the hop count to 0 by default and refuses values that would trust client entries"
-    ],
     "1b7f3bb9d4a5a4ab": [
       "Chaos: RPC Faults Exp 4: RPC Connection Loss resumes correctly after prolonged RPC outage",
       "Chaos: RPC Faults Exp 4: RPC Connection Loss stale-but-consistent data remains queryable during RPC outage",
@@ -267,6 +287,17 @@
       "catch-up helpers: nodeTipIsParseable rejects a missing node reply",
       "catch-up helpers: resolveNodeTip uses the first valid height and otherwise reports unknown",
       "catch-up helpers: satoshiToDecimalString formats zero, one satoshi, and twenty-one million coins exactly"
+    ],
+    "1c20408ee24e32d6": [
+      "utxo-tracker boot consensus-pin verification accepts the shipped mainnet coin files without skipping verification",
+      "utxo-tracker boot consensus-pin verification derives the consensus network from the \"<fullname>-<network>\" key",
+      "utxo-tracker boot consensus-pin verification halts fail-closed on a pin mismatch, before any node connector or DB handle",
+      "utxo-tracker boot consensus-pin verification passes on the vendored bundle for every network",
+      "utxo-tracker boot consensus-pin verification refuses a tampered BTC mainnet consensus subset",
+      "utxo-tracker boot consensus-pin verification refuses a tampered DOGE mainnet consensus subset",
+      "utxo-tracker boot consensus-pin verification refuses a tampered LTC mainnet consensus subset",
+      "utxo-tracker boot consensus-pin verification runs the pin check before the WIRE_FORMAT auxPow decision",
+      "utxo-tracker boot consensus-pin verification the standalone bulk seeder verifies the pin too"
     ],
     "1cf16d4cfe442944": [
       "LevelUpDb (extended coverage) removeOutputScriptsBlockIndexOnly() deletes the Z reverse-index for the block but LEAVES the S first-seen record",
@@ -312,6 +343,47 @@
       "Regression: deleteFilesInDirectorySync keeps the fs cause names ENOTDIR when handed a regular file",
       "Regression: deleteFilesInDirectorySync keeps the fs cause stays on the fail-loud branch and records the reason in the task"
     ],
+    "1fc136827a55ac19": [
+      "getRawTransaction fault classification backs off 5s on ECONNREFUSED",
+      "getRawTransaction fault classification backs off 5s on ECONNRESET",
+      "getRawTransaction fault classification backs off 5s on a 200 -429",
+      "getRawTransaction fault classification backs off 5s on an HTTP 429",
+      "getRawTransaction fault classification backs off 5s on an HTTP 503",
+      "getRawTransaction fault classification backs off 5s on an HTTP-500 -429",
+      "getRawTransaction fault classification does not log HTTP 503 queue pressure as a fixed fault",
+      "getRawTransaction fault classification hex on a 200 result",
+      "getRawTransaction fault classification keeps the last transport code when retries run out",
+      "getRawTransaction fault classification names the txid and the last cause when it gives up",
+      "getRawTransaction fault classification null at once on an HTTP-500 -5",
+      "getRawTransaction fault classification null on a 200 carrying RPC -5",
+      "getRawTransaction fault classification null on an empty 200",
+      "getRawTransaction fault classification rejects a non-hex result after 10",
+      "getRawTransaction fault classification rejects after 10 ECONNRESETs",
+      "getRawTransaction fault classification rejects after 10 HTTP 503s",
+      "getRawTransaction fault classification rejects after 10 plain faults",
+      "getRawTransaction fault classification retries a 200 carrying RPC -28",
+      "getRawTransaction fault classification retries a non-string 200 result",
+      "getRawTransaction fault classification retries a timeout at 500ms",
+      "getRawTransaction fault classification retries an odd-length hex result",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on ECONNREFUSED",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on ECONNRESET",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on a 200 -429",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on an HTTP 429",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on an HTTP 503",
+      "getRawTransaction matches its xchain-decoder twin backs off 5s on an HTTP-500 -429",
+      "getRawTransaction matches its xchain-decoder twin hex on a 200 result",
+      "getRawTransaction matches its xchain-decoder twin null at once on an HTTP-500 -5",
+      "getRawTransaction matches its xchain-decoder twin null on a 200 carrying RPC -5",
+      "getRawTransaction matches its xchain-decoder twin null on an empty 200",
+      "getRawTransaction matches its xchain-decoder twin rejects a non-hex result after 10",
+      "getRawTransaction matches its xchain-decoder twin rejects after 10 ECONNRESETs",
+      "getRawTransaction matches its xchain-decoder twin rejects after 10 HTTP 503s",
+      "getRawTransaction matches its xchain-decoder twin rejects after 10 plain faults",
+      "getRawTransaction matches its xchain-decoder twin retries a 200 carrying RPC -28",
+      "getRawTransaction matches its xchain-decoder twin retries a non-string 200 result",
+      "getRawTransaction matches its xchain-decoder twin retries a timeout at 500ms",
+      "getRawTransaction matches its xchain-decoder twin retries an odd-length hex result"
+    ],
     "1fff2042d8389944": [
       "Regression: mempool insertTransaction leaves no X or Y records leaves no X or Y behind after mempool eviction",
       "Regression: mempool insertTransaction leaves no X or Y records still writes T, X and Y for a confirmed tx",
@@ -354,10 +426,36 @@
       "Regression: a mempool pass older than a readiness withdrawal never asserts readiness a pass in flight when the tracker falls behind the node leaves readiness false",
       "Regression: a mempool pass older than a readiness withdrawal never asserts readiness a pass with no withdrawal while it runs still asserts readiness"
     ],
+    "25081038753497bc": [
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins BTC.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins DOGE.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins LTC.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins consensus_pin.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins index.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat BTC declares a handled wireFormat",
+      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat DOGE declares a handled wireFormat",
+      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat LTC declares a handled wireFormat",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/mainnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/mainnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/mainnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files mainnet pins cover every shipped coin",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files verifyConsensusPin passes for every network on the vendored bundle"
+    ],
     "25651a435d61d7e7": [
       "Boundary: Stored blocks tracking rejects a wrong-length block hash instead of writing an unmatchable key",
       "Boundary: Stored blocks tracking removeLastStoredBlock removes the block",
       "Boundary: Stored blocks tracking round-trips stored block hashes"
+    ],
+    "25f8bf79c89b6e2d": [
+      "POST /history: store operations do not grow with the address count runs the same reads for 1 watched address and for 20",
+      "POST /history: store operations do not grow with the address count runs the same reads when every address stops short on a limit",
+      "POST /history: store operations do not grow with the address count watches 1 new address and 20 new addresses with the same operations"
     ],
     "27bbf1615c8ff469": [
       "Regression: address reads report the snapshot their rows were read at REST /balance headers are the read snapshot and the body stays the bare string",
@@ -370,6 +468,9 @@
       "Regression: get_info and first-seen read their snapshot under the store lock first-seen reads an address first paid in the next block as null at the pre-commit height",
       "Regression: get_info and first-seen read their snapshot under the store lock get_info keeps the pre-commit snapshot when a block commits mid-read"
     ],
+    "29720600ec212cb1": [
+      "in-flight body byte budget floor falls back instead of refusing every non-empty POST below one parser reservation"
+    ],
     "2a3838895c768a31": [
       "UTXO Tracker Smoke Tests Express API layer ST-07: JSON-RPC ping returns success",
       "UTXO Tracker Smoke Tests Express API layer ST-08: GET /utxos/:address returns a JSON array",
@@ -381,10 +482,26 @@
       "UTXO Tracker Smoke Tests after indexing one coinbase block ST-06: removes spent output and creates new output after a spend",
       "UTXO Tracker Smoke Tests after indexing one coinbase block ST-09: returns empty array for an address with no UTXOs"
     ],
+    "2cc83bb70bf112d6": [
+      "is_quiescent bounded probe is_quiescent against a node that never answers answers not-ready at the deadline instead of waiting on the node",
+      "is_quiescent bounded probe is_quiescent against a node that never answers holds a JSON-RPC batch of is_quiescent entries to one probe against a hung node",
+      "is_quiescent bounded probe is_quiescent against a node that never answers issues the same two node reads whether one caller or fifty arrive while a probe is outstanding",
+      "is_quiescent bounded probe is_quiescent against a node that never answers probes again only after the outstanding node reads settle",
+      "is_quiescent bounded probe is_quiescent answers is not ready with a non-empty mempool or a lagging tracker",
+      "is_quiescent bounded probe is_quiescent answers is ready when the mempool is empty and the node tip equals the committed height",
+      "is_quiescent bounded probe is_quiescent answers reports -1 for a leg whose node read failed and never reads ready"
+    ],
     "2cdbaa1430622593": [
       "LevelUpDb batch operations beginTransaction resets the transaction map",
       "LevelUpDb batch operations empty batch commits without error",
       "LevelUpDb batch operations endTransaction with batch=false discards pending writes"
+    ],
+    "2d16b08032e37e59": [
+      "coinbase maturity balance info reports the immature part of confirmed with the same maturity boundary"
+    ],
+    "2d1f7b616ca853d7": [
+      "externalSort above 4 GiB (Buffer.copy uint32 offset wrap) nativeCopy refuses an offset or length at or above 2^32",
+      "externalSort above 4 GiB (Buffer.copy uint32 offset wrap) sorts a single 4.1 GiB run without wrapping record offsets"
     ],
     "2d351aa73f1d1519": [
       "CryptoNetworks getBitcoinJsNetwork all networks have required fields",
@@ -441,6 +558,12 @@
       "config LEVELDB_MAX_OPEN_FILES / LEVELDB_MAX_FILE_SIZE_BYTES falls back to the default rather than a knob at or below zero",
       "config LEVELDB_MAX_OPEN_FILES / LEVELDB_MAX_FILE_SIZE_BYTES takes an operator override verbatim"
     ],
+    "324e533c150f05c0": [
+      "Regression: a discarded batch and the undo-window watermark returns the in-memory mark to the committed one when the batch is discarded",
+      "Regression: a discarded batch and the undo-window watermark rewrites Q when the window refills past the discarded depth",
+      "Regression: the undo-window watermark across edge cases of a discard keeps the marks as they were when the Q read faults, rather than resetting them to unknown",
+      "Regression: the undo-window watermark across edge cases of a discard leaves a mark that was already at the cap alone"
+    ],
     "32ad84c6671c15f7": [
       "HTTP metric route labels stay bounded under invented paths @security keeps a declared route on the scrape after the series cap is driven past",
       "HTTP metric route labels stay bounded under invented paths @security stays bounded without the app guard, on the module cap alone",
@@ -457,10 +580,6 @@
       "Regression: bulk-sync merkle-root verification verifies through the litecoin decoder branch (HogEx-aware path)",
       "Regression: bulk-sync merkle-root verification without --merkle a substituted tx list still passes (documented scope limit)"
     ],
-    "33a4577291f3b009": [
-      "rollBackToNodeTip refusal after deletes does not idle at tip once the node tip is restored to the old height",
-      "rollBackToNodeTip refusal after deletes re-reads the cursor from the store after a refusal that followed deletes"
-    ],
     "343ad34ecbf9187c": [
       "coinbase maturity Dogecoin maturity is 240 at the tip, not Bitcoin's 100 resolves 240 at construction",
       "coinbase maturity Dogecoin maturity is 240 at the tip, not Bitcoin's 100 serves the same output once it reaches 240 confirmations",
@@ -473,6 +592,11 @@
       "coinbase maturity isCoinbaseTransaction does not flag a multi-input tx even if one input looks coinbase-like",
       "coinbase maturity isCoinbaseTransaction does not flag an ordinary spend",
       "coinbase maturity isCoinbaseTransaction flags a single 0xFFFFFFFF-index input as coinbase"
+    ],
+    "37c78413d8982fc8": [
+      "undo watermark reload at every batch discard reloads the window and the mark after the prev-hash rollback discards",
+      "undo watermark reload at every batch discard reloads the window and the mark after the same-height tip swap discards",
+      "undo watermark reload at every batch discard reloads through reloadUndoWindow inside discardInflightBatchForReorg"
     ],
     "37e126095658350b": [
       "XChainUtxoTracker sync loop: node tip across a relaunch reports no node tip from the previous run until the relaunched loop reads one",
@@ -507,26 +631,20 @@
     "3bb5f9aec2d830c2": [
       "LevelUpDb (extended coverage) insertOutput(): output cache eviction resets the outputCache Map when it exceeds OUTPUT_CACHE_MAX"
     ],
-    "3c36729ccf826323": [
-      "bulk-sync boot stop drain installs removable boot signal listeners before the API handoff",
-      "bulk-sync boot stop drain keeps a completed target and makes repeated stop calls idempotent",
-      "bulk-sync boot stop drain polls until every process in the detached group has exited",
-      "bulk-sync boot stop drain reports a failed interrupted-target cleanup as an unclean shutdown",
-      "bulk-sync boot stop drain reports a surviving process group as unclean without removing the target",
-      "bulk-sync boot stop drain signals the detached process group, not only its leader",
-      "bulk-sync boot stop drain spawns the orchestrator as a process group and wires the early drain",
-      "bulk-sync boot stop drain treats permission-denied probes as live groups and ESRCH as drained",
-      "bulk-sync boot stop drain waits for surviving descendants after leader exit before removing the target",
-      "bulk-sync boot stop drain wakes the node-sync poll delay immediately when stop starts"
-    ],
-    "3c5b4639919c080a": [
-      "stalled JSON body uploads hold no concurrency slot leaves the /status probe reserve free while GET /status bodies stall",
-      "stalled JSON body uploads hold no concurrency slot leaves the main cap free for other callers while POST bodies stall",
-      "stalled JSON body uploads hold no concurrency slot still answers a stalled body once it completes"
-    ],
     "3cb397be3365aeb9": [
       "XChainUtxoTracker (more) stopParsing (mempoolInterval cleanup) clears mempoolInterval on a successful stop",
       "XChainUtxoTracker (more) stopParsing (mempoolInterval cleanup) re-arms the mempool poller and stays running on a failed (timed-out) stop"
+    ],
+    "3ce5facd3f0bcc7a": [
+      "bridge gateway discovery decodes IPv4 and IPv6 default-route gateways",
+      "bridge gateway discovery fails closed when interface discovery is unavailable",
+      "bridge gateway discovery finds first-host gateways for non-internal IPv4 and IPv6 interfaces",
+      "bridge gateway discovery normalizes mapped and compressed addresses before policy comparisons",
+      "bridge gateway operator overrides honors an exact gateway entry but not a covering IPv4 CIDR",
+      "bridge gateway operator overrides honors an exact gateway entry but not a covering IPv6 CIDR",
+      "bridge gateway rate-limit policy fails closed to loopback trust when default discovery is empty",
+      "bridge gateway rate-limit policy limits a discovered gateway while exempting a sibling container",
+      "bridge gateway rate-limit policy normalizes an IPv4-mapped gateway before applying the deny"
     ],
     "3dde44e2be6386a5": [
       "Fuzz: Transaction Processing (P1) edge cases coinbase input (0xFFFFFFFF index) is not tracked as a spend",
@@ -547,6 +665,14 @@
       "CORS_ORIGIN allowlist parsing what a caller actually receives refuses an unlisted origin server-side once the value is a list",
       "CORS_ORIGIN allowlist parsing what a caller actually receives resolves CORS_ORIGIN `*` to the parser sentinel that cors() treats as \"any origin\"",
       "CORS_ORIGIN allowlist parsing what a caller actually receives sends no ACAO at all when CORS is disabled, the tracker default"
+    ],
+    "3e10ae373b8818ae": [
+      "XChainUtxoTracker sync loop: reorgs and the synced latch keeps a lowered latch down while re-checking the committed tip hash fails",
+      "XChainUtxoTracker sync loop: reorgs and the synced latch keeps a raised latch up while re-checking the committed tip hash fails",
+      "XChainUtxoTracker sync loop: reorgs and the synced latch withdraws readiness when committed tip hash checks stay unavailable",
+      "XChainUtxoTracker sync loop: reorgs keeps polling when re-checking the committed tip hash fails",
+      "XChainUtxoTracker sync loop: reorgs rolls back a same-height tip swap while synced and indexes the replacement",
+      "XChainUtxoTracker sync loop: reorgs rolls back to the fork point when the next block does not build on the committed tip"
     ],
     "3e3849457d124a93": [
       "Fuzz: Output Encoding / LevelDB Round-Trip (P0) block height and hash storage block hash round-trips for any 64-char hex",
@@ -629,25 +755,6 @@
     ],
     "42efd6428188a839": [
       "LevelUpDb (extended coverage) getValuesFromKeyPattern(): error re-throw re-throws iterator errors"
-    ],
-    "440a112a9eb2aa93": [
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow leaves malformed RPC replies untagged",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow rethrows a transport fault untagged, code intact",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow tags a strip fault and keeps the cause",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlocksBatchWithoutAuxPow leaves malformed RPC replies untagged",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlocksBatchWithoutAuxPow tags a strip fault but not a batch RPC fault",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled batching fetches in parallel waves no wider than the bound, keeping block order",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled batching keeps the underlying fault as cause and code on the rethrow",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled fails loudly when an in-block tx cannot be fetched",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled rebuilds header + tx-count varint + raw txs, parseable as a block",
-      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled uses only the first 80 header bytes when getblockheader appends AuxPoW bytes",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) a height change restarts the parse streak",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) a transport blip mid-recovery holds the parse streak rather than rewinding it",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) does not escalate on transport faults, however long the streak",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) escalates once the strip itself has failed at the threshold",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.shouldReassembleBlock fires only at the threshold, at the same height, on an AuxPoW chain",
-      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.shouldReassembleBlock threshold sits well below the desync halt bound so the fallback gets attempts in",
-      "malformed-AuxPoW block reassembly fallback encodeVarintHex encodes each varint width and refuses >2^32-1"
     ],
     "441e918389c9b842": [
       "Boundary: varint size-class thresholds encodes 16-bit ceiling (0xFFFF) as 3 byte(s) and round-trips exactly",
@@ -740,6 +847,15 @@
       "BlockchainConnector streak handling rotates after consecutive connection failures and uses the fallback next",
       "BlockchainConnector without fallbacks does not rotate when no fallback is configured"
     ],
+    "47c85cd8b873d006": [
+      "aged-block prune against a concurrent history backfill chunk leaves no V rows behind for a block whose N record the prune deleted",
+      "aged-block prune against a concurrent history backfill chunk lists a V row written by a chunk that landed before the prune started"
+    ],
+    "4862c85029a80383": [
+      "XChainUtxoTracker stopParsing does not restore parsing or the mempool poller after a drain request",
+      "XChainUtxoTracker stopParsing rejects after 10 tries if parsing never stops",
+      "XChainUtxoTracker stopParsing resolves when parsingStopped becomes true"
+    ],
     "492c91b3b4ff1784": [
       "Integration: Chain Reorganization reorg depth guard throws once blocksDeleted reaches the undo-depth window",
       "Integration: Chain Reorganization reorg then re-index new S record is created when replacement block arrives"
@@ -756,37 +872,6 @@
     "4b4ef70708f0f725": [
       "store replacement resets the DB-derived caches a script cached against the OLD store is re-recorded in the replacement store",
       "store replacement resets the DB-derived caches createDatabase() opens with both caches cold"
-    ],
-    "4ba92d9414ccb57c": [
-      "getRawTransaction fault classification backs off 5s on ECONNREFUSED",
-      "getRawTransaction fault classification backs off 5s on ECONNRESET",
-      "getRawTransaction fault classification backs off 5s on a 200 -429",
-      "getRawTransaction fault classification backs off 5s on an HTTP-500 -429",
-      "getRawTransaction fault classification hex on a 200 result",
-      "getRawTransaction fault classification names the txid and the last cause when it gives up",
-      "getRawTransaction fault classification null at once on an HTTP-500 -5",
-      "getRawTransaction fault classification null on a 200 carrying RPC -5",
-      "getRawTransaction fault classification null on an empty 200",
-      "getRawTransaction fault classification rejects a non-hex result after 10",
-      "getRawTransaction fault classification rejects after 10 plain faults",
-      "getRawTransaction fault classification retries a 200 carrying RPC -28",
-      "getRawTransaction fault classification retries a non-string 200 result",
-      "getRawTransaction fault classification retries a timeout at 500ms",
-      "getRawTransaction fault classification retries an odd-length hex result",
-      "getRawTransaction matches its xchain-decoder twin backs off 5s on ECONNREFUSED",
-      "getRawTransaction matches its xchain-decoder twin backs off 5s on ECONNRESET",
-      "getRawTransaction matches its xchain-decoder twin backs off 5s on a 200 -429",
-      "getRawTransaction matches its xchain-decoder twin backs off 5s on an HTTP-500 -429",
-      "getRawTransaction matches its xchain-decoder twin hex on a 200 result",
-      "getRawTransaction matches its xchain-decoder twin null at once on an HTTP-500 -5",
-      "getRawTransaction matches its xchain-decoder twin null on a 200 carrying RPC -5",
-      "getRawTransaction matches its xchain-decoder twin null on an empty 200",
-      "getRawTransaction matches its xchain-decoder twin rejects a non-hex result after 10",
-      "getRawTransaction matches its xchain-decoder twin rejects after 10 plain faults",
-      "getRawTransaction matches its xchain-decoder twin retries a 200 carrying RPC -28",
-      "getRawTransaction matches its xchain-decoder twin retries a non-string 200 result",
-      "getRawTransaction matches its xchain-decoder twin retries a timeout at 500ms",
-      "getRawTransaction matches its xchain-decoder twin retries an odd-length hex result"
     ],
     "4bef379ba11114ff": [
       "Regression: mempool prune waits for the committed tip deletes an evicted tx once the committed tip is the node tip",
@@ -812,6 +897,16 @@
       "LevelUpDb (extended coverage) insertOutputScriptBlock(): tier cache paths knownScripts cache resets when size exceeds KNOWN_SCRIPTS_MAX",
       "LevelUpDb (extended coverage) insertOutputScriptBlock(): tier cache paths works with Buffer scriptPubKey (kScriptBlkFromBuf / kBlkScriptFromBuf paths)"
     ],
+    "4cd12171d1d62653": [
+      "Security: global in-flight concurrency cap API seam wiring classifies probes over the same set Express routes to /status",
+      "Security: global in-flight concurrency cap API seam wiring forwards the in-flight body byte budget from the service config",
+      "Security: global in-flight concurrency cap API seam wiring hands both gates to the scrape, so shedding is not visible on /status alone",
+      "Security: global in-flight concurrency cap API seam wiring holds the slot across every route that awaits a backend read",
+      "Security: global in-flight concurrency cap API seam wiring mounts a bounded reserve for the exempt readiness probe",
+      "Security: global in-flight concurrency cap API seam wiring mounts the gate on the app with an env-overridable cap",
+      "Security: global in-flight concurrency cap API seam wiring reports the gate stats so a stampede is visible to operators",
+      "Security: global in-flight concurrency cap API seam wiring wraps every registered route in a gate hold(), not just the listed ones"
+    ],
     "4cf595873ffd85c3": [
       "Boundary: Partial spend of multi-output tx spends vout=0 but leaves vout=1 intact",
       "Boundary: Partial spend of multi-output tx spends vout=1 but leaves vout=0 intact"
@@ -829,6 +924,9 @@
       "Perf: High Query Load measures /info/:address response times under load",
       "Perf: High Query Load measures /utxos/:address response times under load",
       "Perf: High Query Load measures mixed endpoint load"
+    ],
+    "4f25b712365a2be0": [
+      "restore archive source stability restores the signed staged bytes when the shared source is replaced"
     ],
     "528ecfd3b5f6b675": [
       "BlockchainConnector postWithRetry rethrows a non-timeout error immediately",
@@ -860,6 +958,9 @@
       "Fuzz: Address Validation (P1) getFirstSeen with fuzzed addresses returns null or {height} for valid addresses",
       "Fuzz: Address Validation (P1) getUtxosAddress with fuzzed addresses returns array for valid addresses",
       "Fuzz: Address Validation (P1) getUtxosAddress with fuzzed addresses throws for invalid addresses"
+    ],
+    "557c135f1ecdc23f": [
+      "failed bootstrap progress is terminal ignores progress delivered after snapshot failure is recorded"
     ],
     "558e1614924dfa4b": [
       "Halt marker wiring: halt floors both freshness surfaces alike agrees with get_sync_status on synced and mempool_ready for the same halted tracker",
@@ -925,6 +1026,9 @@
       "Regression: removeTxBlockRecoveryIndexOnly scope deletes only the given block's Y records",
       "Regression: removeTxBlockRecoveryIndexOnly scope no-ops for a block with no Y records"
     ],
+    "5b532b47dba71121": [
+      "utxo-tracker API listener lifetimes bounds requestTimeout and headersTimeout on every server startApi opens"
+    ],
     "5bff6e153043b3de": [
       "Integration: Batch Boundaries empty batch begin+end with no operations does not corrupt state",
       "Integration: Batch Boundaries mid-batch state isolation uncommitted state is not visible via direct DB reads",
@@ -939,23 +1043,16 @@
       "Fuzz: Bootstrap Filename Validation (P3) filename sanitization identifies path traversal patterns",
       "Fuzz: Bootstrap Filename Validation (P3) filename sanitization safe filenames pass validation"
     ],
-    "5f28ec940fa19da4": [
-      "LevelUpDb tx block index (T prefix) deletes a 32-byte T record that has no Y recovery record on rollback",
-      "LevelUpDb tx block index (T prefix) deletes the T record for every tx in a block on rollback",
-      "LevelUpDb tx block index (T prefix) keeps a live block's mapping when a different, later block whose tx shares the same 8-byte prefix is rolled back",
-      "LevelUpDb tx block index (T prefix) reports the store's own committed tip even when it is stale relative to the found tx",
-      "LevelUpDb tx block index (T prefix) returns block_hash, block_height and sync on an exact hit",
-      "LevelUpDb tx block index (T prefix) returns null for a different txid sharing the stored 8-byte prefix",
-      "LevelUpDb tx block index (T prefix) returns null for a legacy pre-migration record with no stored full txid",
-      "LevelUpDb tx block index (T prefix) returns null for a malformed txid instead of throwing",
-      "LevelUpDb tx block index (T prefix) returns null for a txid that was never indexed",
-      "LevelUpDb tx block index (T prefix) returns null when the tx's own block record no longer exists"
-    ],
-    "5ffe158c6ebc0461": [
-      "XChainUtxoTracker (more) constructor defaults initializes keepParsing to true",
-      "XChainUtxoTracker (more) constructor defaults initializes mempoolBusy to false",
-      "XChainUtxoTracker (more) constructor defaults initializes pendingKMCleanup to empty array",
-      "XChainUtxoTracker (more) constructor defaults sets auxPow from the coin wireFormat, not the passed flag"
+    "5fc70fc7cdc0d12e": [
+      "POST /history: a first request answers 503 and watches nothing before the tracker has indexed a block",
+      "POST /history: a first request starts the backfill at the address's first-seen height",
+      "POST /history: a first request watches the address, answers backfilling and queues one backfill however often it is asked",
+      "POST /history: the cooldown after a full watch list refuses the address to every caller until its cooldown ends",
+      "POST /history: the per-IP budget and the per-address cooldown charges an address once, however often a watched address is asked for",
+      "POST /history: the per-IP budget and the per-address cooldown charges new addresses to the source IP and refuses past its budget",
+      "POST /history: the per-IP budget and the per-address cooldown cools an over-budget address for that IP only, so another caller can still watch it",
+      "POST /history: the watch-list ceiling refuses new addresses once the list is full and stores nothing for them",
+      "native history backfill: concurrency cap never runs more passes at once than the cap, and groups queued addresses into one pass"
     ],
     "600175cc8dbb242e": [
       "Integration: mempool resync after a tip-replacing reorg same-height tip swap runs a mempool pass and drops readiness until it ends",
@@ -988,23 +1085,6 @@
       "XChainUtxoTracker (more) cleanupAgedBlocks clears pendingKMCleanup and processes each block",
       "XChainUtxoTracker (more) cleanupAgedBlocks is a no-op when pendingKMCleanup is empty"
     ],
-    "63016c2f7cde007d": [
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins BTC.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins DOGE.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins LTC.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins consensus_pin.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins index.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat BTC declares a handled wireFormat",
-      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat DOGE declares a handled wireFormat",
-      "coin-registry conformance (vendored copy) @regression every coin declares a handled wireFormat LTC declares a handled wireFormat",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files verifyConsensusPin passes for every network on the vendored bundle"
-    ],
     "64f8031f46b9d027": [
       "BlockchainConnector constructor builds the correct base URL",
       "BlockchainConnector constructor stores port and credentials",
@@ -1026,11 +1106,6 @@
       "Boundary: Empty and minimal blocks processes a block with only a coinbase transaction",
       "Boundary: Empty and minimal blocks processes a block with zero transactions",
       "Boundary: Empty and minimal blocks processes two consecutive empty blocks"
-    ],
-    "6912b93109063c7c": [
-      "XChainUtxoTracker sync loop: reorgs keeps polling when re-checking the committed tip hash fails",
-      "XChainUtxoTracker sync loop: reorgs rolls back a same-height tip swap while synced and indexes the replacement",
-      "XChainUtxoTracker sync loop: reorgs rolls back to the fork point when the next block does not build on the committed tip"
     ],
     "693374d467e430be": [
       "Regression (bulk-sync): W creation-block index parity and reorg unwind removeCreatedOutputsInBlock finds seeded W keys and purges rolled-back O/H",
@@ -1057,6 +1132,12 @@
       "Security: global in-flight concurrency cap routes GET /status/ to the probe reserve, not the main cap",
       "Security: global in-flight concurrency cap routes HEAD /status to the probe reserve, not the main cap",
       "Security: global in-flight concurrency cap still answers the /status readiness probe while the main gate sheds"
+    ],
+    "6a6d4add48aaaf17": [
+      "native history ingest: data outputs gives an OP_RETURN output no history row and its watched paying address one",
+      "native history ingest: only watched addresses get rows records a watched address's receipt and spend and nothing for an unwatched one",
+      "native history ingest: reorgs and the undo window drops the orphaned blocks' rows and records the replacement chain's",
+      "native history ingest: reorgs and the undo window prunes the reverse index with the undo window and keeps the history rows"
     ],
     "6b05d135acb57506": [
       "LevelUpDb (extended coverage) pagination cursor edge cases accepts a well-formed 64-hex txid cursor and resumes after it",
@@ -1094,6 +1175,9 @@
       "Boundary: range-scan with maximal 0xFF key suffix returns an output whose entire key suffix is 0xFF (12-byte cap, not 1-byte)",
       "Boundary: range-scan with maximal 0xFF key suffix the 0xFF-suffix cap does not bleed into the adjacent (incremented) scriptHash"
     ],
+    "6f91990a1a09c335": [
+      "XChainUtxoTracker sync loop: undo watermark across a discarded batch rewrites Q to the refilled depth after the prev-hash rollback"
+    ],
     "6fa11f920b1fc6f1": [
       "E2E: Persistence - Disk-Backed LevelDB G2: restart with persisted state resumes indexing from where it left off",
       "E2E: Persistence - Disk-Backed LevelDB G2: restart with persisted state survives a full stop/restart cycle with data intact",
@@ -1118,6 +1202,16 @@
     "72de787d8b341e98": [
       "LevelUpDb (extended coverage) removeLastStoredBlock(): error branch calls through addTransaction del path when key is not in pending batch",
       "LevelUpDb (extended coverage) removeLastStoredBlock(): error branch removeTransactionIfExists returns true and skips addTransaction when key IS in pending batch"
+    ],
+    "7536294d712a8327": [
+      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on a plain block under the non-MWEB wire formats",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on a plain transaction under the non-MWEB wire formats",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on the block-level MWEB path: count bound, strip-last-only, header-only, witness commit",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on the whole MWEB marker/flag strip decision matrix",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression each twin exposes exactly one tx-parse entry point, from the known pair",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression loads the same bufferutils compatibility module in both twins",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression strips the HogEx marker+flag so the last tx hashes as its plain form",
+      "XChainBlockDecoder twin parity with xchain-decoder @regression the MWEB readers and the block-body check are byte-identical in both repos"
     ],
     "7552abc5a1c6538e": [
       "store_lifecycle createDatabase LevelDB file-limit wiring passes an operator override through to ClassicLevel",
@@ -1158,6 +1252,21 @@
       "utxo-tracker memory budget the startup line states the bulk-sync budget actually spawned leaves the other two figures untouched by the injected value",
       "utxo-tracker memory budget the startup line states the bulk-sync budget actually spawned prints the effective budget the caller injects"
     ],
+    "75eb7fa7d83f651e": [
+      "Unspendable outputs get no UTXO records bulk sync emits the same outpoints the live path stores",
+      "Unspendable outputs get no UTXO records matches the node rule for data, empty, ordinary and oversize scripts",
+      "Unspendable outputs get no UTXO records the confirmed path stores the spendable outputs only and still counts every vout",
+      "Unspendable outputs get no UTXO records the mempool path stores the spendable outputs only and still counts every vout"
+    ],
+    "7630ae8e6c11ceec": [
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch counts no pointer repair when a drop only discards staged blocks",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch counts the pointer repair when the drop finds a torn durable pointer",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch discards the batch once two readings agree on the drop, and keeps the window whole after",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch keeps the undo window whole through a drop, a longer regrow and a reorg of the full window",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch keeps the undo window whole through a drop, a short regrow and a reorg back past the committed tip",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch leaks no undo records after one stale tip reading mid-batch",
+      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch leaves the open batch alone on one stale tip reading, then takes a reorg back past the committed tip"
+    ],
     "764dc4722f1fc1fc": [
       "utxo-record conformance fixture: the tracker still emits the pinned records carries the same freshness sibling shape",
       "utxo-record conformance fixture: the tracker still emits the pinned records serves the same records, field for field",
@@ -1197,6 +1306,12 @@
       "store_errors constructs an AddressTooLargeError with its pagination details",
       "store_errors constructs an InvalidCursorError with its cursor details",
       "store_errors keeps a short cursor verbatim in the message"
+    ],
+    "7910bde821d1b8c0": [
+      "body byte gate client isolation caps one source without refusing a second source",
+      "body byte gate client isolation keeps a trusted reserve available after the public pool fills",
+      "body byte gate client isolation times out a stalled reservation and admits the next body",
+      "body byte gate client isolation treats IPv4 and its mapped IPv6 form as one source"
     ],
     "79e7da96a404f3ae": [
       "cleanupAgedBlocks skips live-window + dedupes a fully-poisoned list (all in-window) purges nothing",
@@ -1243,6 +1358,11 @@
       "XChainUtxoTracker: node reachability is visible on the health surfaces the connector records both instants at its single POST choke point every RPC method reaches the recording site through rpcPost",
       "XChainUtxoTracker: node reachability is visible on the health surfaces the connector records both instants at its single POST choke point records a success reached through a real RPC method, not only through rpcPost",
       "XChainUtxoTracker: node reachability is visible on the health surfaces the connector records both instants at its single POST choke point starts with never-succeeded, never-failed and a start time"
+    ],
+    "7bbd140ace67dd6f": [
+      "bufferutils patch twin parity with xchain-decoder @regression src/chain/apply_bufferutils_patch.js is byte-identical in both repos",
+      "bufferutils patch twin parity with xchain-decoder @regression src/chain/bitcoinjs_v7_compat.js is byte-identical in both repos",
+      "bufferutils patch twin parity with xchain-decoder @regression src/chain/bufferutils.js is byte-identical in both repos"
     ],
     "7c026e13fc369ff6": [
       "bulk-sync verify defaults @unit --no-verify-merkle alone on mainnet keeps chain verification on",
@@ -1305,13 +1425,6 @@
     "7e9ccce277a982a9": [
       "XChainUtxoTracker: tip-below refusal latch ends with the event logs again on a second event after the node tip recovered by itself",
       "XChainUtxoTracker: tip-below refusal latch ends with the event still logs only once for consecutive refusals with no recovery between"
-    ],
-    "7eaadb9fe3b4bede": [
-      "BlockchainConnector getBlocksBatch handles out-of-order batch responses",
-      "BlockchainConnector getBlocksBatch issues exactly 2 HTTP calls for N heights",
-      "BlockchainConnector getBlocksBatch returns empty array for empty heights",
-      "BlockchainConnector getBlocksBatch throws when a block result in batch is null",
-      "BlockchainConnector getBlocksBatch throws when a hash in batch is null"
     ],
     "7ec0e492e9575308": [
       "tracker rate-limit refusal logger answers 429 with the RATE_LIMITED body",
@@ -1381,6 +1494,24 @@
       "Perf: Database Growth Degradation measures query time degradation as database grows",
       "Perf: Database Growth Degradation measures write throughput at different database sizes"
     ],
+    "811317cef4828c58": [
+      "API GET /balance/:address returns 0 for empty UTXOs",
+      "API GET /balance/:address returns balance as number",
+      "API GET /firstseen/:address returns first-seen height",
+      "API GET /firstseen/:address returns null for unknown address",
+      "API GET /info/:address returns balance info object",
+      "API GET /utxos/:address returns 500 on error",
+      "API GET /utxos/:address returns UTXO array",
+      "API get_sync_status keeps the status probe available when the tip hash read fails",
+      "API get_sync_status omits the committed tip hash on an empty store",
+      "API get_sync_status publishes the committed tip hash when the store supplies one",
+      "API get_sync_status reports a halted tracker at lag 2 as not synced",
+      "API mempool readiness signal evaluates readiness per request (not cached at startup)",
+      "API mempool readiness signal floors readiness on an orphaned view even while isSynced() reports true",
+      "API mempool readiness signal reports false while the tracker is still reconverging",
+      "API mempool readiness signal sets X-Mempool-Ready: true on all three address endpoints when synced",
+      "production app gate serves the production UTXO route"
+    ],
     "842b0f60d7bc0a6f": [
       "Fuzz: Configuration Parsing (P3) XChainBlockDecoder constructor extracts coin correctly from network-name format",
       "Fuzz: Configuration Parsing (P3) XChainBlockDecoder constructor handles any network name string",
@@ -1392,15 +1523,6 @@
       "Fuzz: Configuration Parsing (P3) XChainUtxoTracker constructor handles fuzzed network strings without crashing",
       "Fuzz: Configuration Parsing (P3) XChainUtxoTracker constructor handles fuzzed port values",
       "Fuzz: Configuration Parsing (P3) XChainUtxoTracker constructor handles valid network strings"
-    ],
-    "85bdb6a9ee16c255": [
-      "Security: global in-flight concurrency cap API seam wiring classifies probes over the same set Express routes to /status",
-      "Security: global in-flight concurrency cap API seam wiring hands both gates to the scrape, so shedding is not visible on /status alone",
-      "Security: global in-flight concurrency cap API seam wiring holds the slot across every route that awaits a backend read",
-      "Security: global in-flight concurrency cap API seam wiring mounts a bounded reserve for the exempt readiness probe",
-      "Security: global in-flight concurrency cap API seam wiring mounts the gate on the app with an env-overridable cap",
-      "Security: global in-flight concurrency cap API seam wiring reports the gate stats so a stampede is visible to operators",
-      "Security: global in-flight concurrency cap API seam wiring wraps every registered route in a gate hold(), not just the listed ones"
     ],
     "87d09116097fde9b": [
       "Regression: a reorg rollback commits under the store lock holds the rollback commit behind a get_utxos page and withdraws mempool readiness for the walk",
@@ -1439,20 +1561,6 @@
       "LevelUpDb processDeletedOutputs purges K/M records without recovery when recover=false",
       "LevelUpDb processDeletedOutputs recovers outputs from K/M records"
     ],
-    "8be2a067defe36c9": [
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a removeSpent derive into a reused keys dir leaves no I or J from the earlier run",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a txIndex-off derive into a reused keys dir loads no T, X or Y from the earlier run",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a txIndex-on derive into a reused keys dir loads T, X and Y matching the live path",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) answers get_tx_block for seeded history",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) falls back to X/Y file detection for an L.json without a txIndex field",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) keeps txids sharing their first 8 bytes in separate T and X records",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) loads by the txIndex recorded in L.json, not by stray X/Y files in the keys dir",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) replaces the legacy 32-byte T when removeSpent is false",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) rolls back a seeded tip block without disturbing earlier seeded transactions",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) seeds T, X and Y byte-identical to the live insertTransaction path, collision included",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) supports an explicit T, X and Y opt-out",
-      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) survives production cleanup of the consumed outputs stream"
-    ],
     "8cb7d9867d28a1ea": [
       "auxpow_codec readVarint decodes a single-byte varint below 0xfd",
       "auxpow_codec readVarint decodes the 0xfd, 0xfe and 0xff prefixes with their widths",
@@ -1460,8 +1568,17 @@
       "auxpow_codec readVarint round-trips encodeVarintHex across every width it emits",
       "auxpow_codec readVarint throws a RangeError when the buffer ends inside a multi-byte varint"
     ],
-    "8e4a312735bd0283": [
-      "LevelUpDb (extended coverage) deleteInputsByHints() deletes all inputs across multiple txids"
+    "8ec856010daff65c": [
+      "BlockchainConnector getBlocksBatch handles out-of-order batch responses",
+      "BlockchainConnector getBlocksBatch issues exactly 2 HTTP calls for N heights",
+      "BlockchainConnector getBlocksBatch rejects a non-hex 64-char string as a batch block hash with an untagged error before getblock",
+      "BlockchainConnector getBlocksBatch rejects a number as a batch block hash with an untagged error before getblock",
+      "BlockchainConnector getBlocksBatch rejects a short string as a batch block hash with an untagged error before getblock",
+      "BlockchainConnector getBlocksBatch rejects an object as a batch block hash with an untagged error before getblock",
+      "BlockchainConnector getBlocksBatch returns an uppercase getblockhash answer lowercased",
+      "BlockchainConnector getBlocksBatch returns empty array for empty heights",
+      "BlockchainConnector getBlocksBatch throws when a block result in batch is null",
+      "BlockchainConnector getBlocksBatch throws when a hash in batch is null"
     ],
     "8ece115200995de6": [
       "Perf: Reorg Under Load indexing recovery after reorg resumes normal throughput after reorg",
@@ -1511,10 +1628,31 @@
       "LevelUpDb removeOutputWithInput removes a committed output and stages K/M records",
       "LevelUpDb removeOutputWithInput removes an in-memory (same-batch) output"
     ],
+    "98432f732a3d955e": [
+      "bootstrap restore waits for every extraction process @regression keeps the live store when pigz fails after tar exits",
+      "bootstrap restore waits for every extraction process @regression keeps the live store when pigz fails while a slow consumer has writes in flight",
+      "bootstrap restore waits for every extraction process @regression keeps the live store when pv fails after tar exits",
+      "bootstrap restore waits for every extraction process @regression restores normally when every extraction process succeeds"
+    ],
     "98732a948e256523": [
       "value_codec encodeOutput / decodeOutput decodes an omitted hash as the null sentinel",
       "value_codec encodeOutput / decodeOutput round-trips a non-coinbase output",
       "value_codec encodeOutput / decodeOutput sets byte 44 for a coinbase output and decodes cb true"
+    ],
+    "99fce1848130c28a": [
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a removeSpent derive into a reused keys dir leaves no I or J from the earlier run",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a txIndex-off derive into a reused keys dir loads no T, X or Y from the earlier run",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) a txIndex-on derive into a reused keys dir loads T, X and Y matching the live path",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) answers get_tx_block for seeded history",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) falls back to X/Y file detection for an L.json without a txIndex field",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) keeps txids sharing their first 8 bytes in separate T and X records",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) loads by the txIndex recorded in L.json, not by stray X/Y files in the keys dir",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) replaces the legacy 32-byte T when removeSpent is false",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) rolls back a seeded tip block without disturbing earlier seeded transactions",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) seeds T, X and Y byte-identical to the live insertTransaction path, collision included",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) supports an explicit T, X and Y opt-out",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) survives production cleanup of the consumed meta stream",
+      "Regression (bulk-sync): non-Bitcoin seeds use the live tx index (T 64B, X, Y) survives production cleanup of the consumed outputs stream"
     ],
     "9a10cf7f0c8aa550": [
       "Security: concurrency gate track() keeps in_flight at 1 until tracked work settles after the handler returns",
@@ -1532,64 +1670,27 @@
       "Regression: the reorg rollback budget survives a restart the undo-window watermark is durable clamps a watermark deeper than a LOWERED window instead of reporting the difference as a rollback",
       "Regression: the reorg rollback budget survives a restart the undo-window watermark is durable survives a restart and separates a raise from a rollback on the real store"
     ],
-    "9cb54d0877d53674": [
-      "Boundary: Reorg at UNDO_BLOCKS limit cleans up K/M for blocks exiting the UNDO_BLOCKS window",
-      "Boundary: Reorg at UNDO_BLOCKS limit maintains correct UTXO state across batch boundary (100 blocks)",
-      "Boundary: Reorg at UNDO_BLOCKS limit recovers spent outputs during reorg within the UNDO_BLOCKS window"
+    "9b81d4a6e28d0d60": [
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow leaves malformed RPC replies untagged",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow rethrows a transport fault untagged, code intact",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlockWithoutAuxPow tags a strip fault and keeps the cause",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlocksBatchWithoutAuxPow leaves malformed RPC replies untagged",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector AuxPoW fault tagging getBlocksBatchWithoutAuxPow tags a strip fault but not a batch RPC fault",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled batching fetches in parallel waves no wider than the bound, keeping block order",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled batching keeps the underlying fault as cause and code on the rethrow",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled fails loudly when an in-block tx cannot be fetched",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled rebuilds header + tx-count varint + raw txs, parseable as a block",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled rejects a malformed getblockheader reply before any per-tx fetch",
+      "malformed-AuxPoW block reassembly fallback BlockchainConnector.getBlockReassembled uses only the first 80 header bytes when getblockheader appends AuxPoW bytes",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) a height change restarts the parse streak",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) a transport blip mid-recovery holds the parse streak rather than rewinding it",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) does not escalate on transport faults, however long the streak",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.noteAuxPowParseFailure (transport vs content) escalates once the strip itself has failed at the threshold",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.shouldReassembleBlock fires only at the threshold, at the same height, on an AuxPoW chain",
+      "malformed-AuxPoW block reassembly fallback XChainUtxoTracker.shouldReassembleBlock threshold sits well below the desync halt bound so the fallback gets attempts in",
+      "malformed-AuxPoW block reassembly fallback encodeVarintHex encodes each varint width and refuses >2^32-1"
     ],
-    "9e66720214c455c3": [
-      "LevelUpDb stored block list (N prefix) adds and retrieves stored blocks",
-      "LevelUpDb stored block list (N prefix) removes a stored block"
-    ],
-    "9f6316c5fe7f28c2": [
-      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on a plain block under the non-MWEB wire formats",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on a plain transaction under the non-MWEB wire formats",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on the block-level MWEB path: count bound, strip-last-only, header-only, witness commit",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression agrees on the whole MWEB marker/flag strip decision matrix",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression each twin exposes exactly one tx-parse entry point, from the known pair",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression strips the HogEx marker+flag so the last tx hashes as its plain form",
-      "XChainBlockDecoder twin parity with xchain-decoder @regression the MWEB readers and the block-body check are byte-identical in both repos"
-    ],
-    "9ff539eb525d73c4": [
-      "XChainUtxoTracker (more) isSynced reflects tracker.synced field"
-    ],
-    "a061980913266eaf": [
-      "API: JSON-RPC batch notifications hold their gate slot answers only the id-carrying entries of a mixed batch and holds the slot for the rest",
-      "API: JSON-RPC batch notifications hold their gate slot keeps the slot for a notification-only batch until its read settles",
-      "API: JSON-RPC batch notifications hold their gate slot releases the slot once a failing notification settles"
-    ],
-    "a15893e363b9a837": [
-      "Regression: a hole in the undo window halts instead of crash-looping re-reads the window from the store before calling a block missing",
-      "Regression: a hole in the undo window halts instead of crash-looping tags the rollback unrecoverable on the first attempt when the block is missing from the window"
-    ],
-    "a1f7a6ebbebfd22b": [
-      "Fuzz: API Endpoints (P3) JSON-RPC endpoints JSON-RPC handles fuzzed method names without crashing",
-      "Fuzz: API Endpoints (P3) JSON-RPC endpoints JSON-RPC handles malformed request bodies",
-      "Fuzz: API Endpoints (P3) JSON-RPC endpoints get_input_from_key_pattern rejects short patterns",
-      "Fuzz: API Endpoints (P3) JSON-RPC endpoints ping always succeeds",
-      "Fuzz: API Endpoints (P3) REST endpoints GET /balance/:address always returns valid HTTP response",
-      "Fuzz: API Endpoints (P3) REST endpoints GET /firstseen/:address always returns valid HTTP response",
-      "Fuzz: API Endpoints (P3) REST endpoints GET /info/:address always returns valid HTTP response",
-      "Fuzz: API Endpoints (P3) REST endpoints GET /utxos/:address always returns valid HTTP response",
-      "Fuzz: API Endpoints (P3) REST endpoints error responses never contain stack traces or file paths"
-    ],
-    "a2c86d8bd9140efa": [
-      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch discards the batch once two readings agree on the drop, and keeps the window whole after",
-      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch keeps the undo window whole through a drop, a longer regrow and a reorg of the full window",
-      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch keeps the undo window whole through a drop, a short regrow and a reorg back past the committed tip",
-      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch leaks no undo records after one stale tip reading mid-batch",
-      "XChainUtxoTracker sync loop: node tip drops below the cursor mid-batch leaves the open batch alone on one stale tip reading, then takes a reorg back past the committed tip"
-    ],
-    "a3547817a8ee1aeb": [
-      "LevelUpDb input operations (I prefix) inserts and retrieves an input",
-      "LevelUpDb input operations (I prefix) returns null for unspent output"
-    ],
-    "a36cad0809895450": [
-      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight handles a block missing from B-records (height=-1)",
-      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight returns empty array when no stored blocks",
-      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight returns hashes sorted by ascending height"
-    ],
-    "a45db6419dc56fd4": [
+    "9b908edf8378f611": [
       "resolveUndoBlocks env-override validation (item 7714) accepts a well-formed override, trimmed",
       "resolveUndoBlocks env-override validation (item 7714) accepts exponent notation as the integer it spells",
       "resolveUndoBlocks env-override validation (item 7714) an explicit opts value still wins over a malformed env override",
@@ -1609,7 +1710,9 @@
       "undo-blocks enforces network-specific safety ceilings no default exceeds its network-specific decoder lockstep ceiling",
       "undo-blocks enforces network-specific safety ceilings refuses a network with no net suffix rather than guessing a net",
       "undo-blocks per-network window: the coin override and the lockstep warning XCHAIN_UNDO_BLOCKS_<COIN> still wins on testnet",
-      "undo-blocks per-network window: the coin override and the lockstep warning the lockstep guard still fires on a testnet window pushed past the ceiling",
+      "undo-blocks per-network window: the coin override and the lockstep warning the live BTC testnet 5000-block override sits inside its ceiling and does not warn",
+      "undo-blocks per-network window: the coin override and the lockstep warning the lockstep guard still fires on a BTC testnet window pushed past its ceiling",
+      "undo-blocks per-network window: the coin override and the lockstep warning the lockstep guard still fires on a standard-ceiling testnet window pushed past 126",
       "undo-blocks resolves the coin through the canonical registry (#5803) refuses a network name no registered coin claims",
       "undo-blocks resolves the coin through the canonical registry (#5803) refuses a registered coin that has no per-chain reorg window, rather than defaulting to 12",
       "undo-blocks resolves the coin through the canonical registry (#5803) resolves a coin that exists ONLY in the registry",
@@ -1619,7 +1722,104 @@
       "undo-blocks resolves the window per network, not per coin bitcoin testnet resolves 120 while bitcoin mainnet keeps 12",
       "undo-blocks resolves the window per network, not per coin carries a window for every registered (coin, net) pair and nothing else",
       "undo-blocks resolves the window per network, not per coin keeps the other tracked testnet defaults unchanged",
-      "undo-blocks resolves the window per network, not per coin litecoin testnet uses the 5000-block public-testnet window"
+      "undo-blocks resolves the window per network, not per coin litecoin testnet uses the 5000-block public-testnet window",
+      "verifyReorg bulk-seeded undo window keeps the existing rollback budget when the seed marker is absent",
+      "verifyReorg bulk-seeded undo window refuses a divergence in seeded N entries before any rollback mutation"
+    ],
+    "9c4d355a314b9571": [
+      "shutdown drain after an in-process relaunch also waits for a loop launched while an earlier one was being awaited",
+      "shutdown drain after an in-process relaunch keeps the stores open until the relaunched loop settles",
+      "shutdown drain after an in-process relaunch leaves an absent launcher absent",
+      "shutdown drain after an in-process relaunch records the promise of every launch and returns it to the caller",
+      "shutdown drain after an in-process relaunch refuses a relaunch once shutdown has begun",
+      "shutdown drain after an in-process relaunch still accepts a fixed loop promise"
+    ],
+    "9cb54d0877d53674": [
+      "Boundary: Reorg at UNDO_BLOCKS limit cleans up K/M for blocks exiting the UNDO_BLOCKS window",
+      "Boundary: Reorg at UNDO_BLOCKS limit maintains correct UTXO state across batch boundary (100 blocks)",
+      "Boundary: Reorg at UNDO_BLOCKS limit recovers spent outputs during reorg within the UNDO_BLOCKS window"
+    ],
+    "9dd75d64181e20db": [
+      "bulk-sync dump-free verification resume @unit accepts an equally strict parse marker when dumps were consumed",
+      "bulk-sync dump-free verification resume @unit refuses missing, mismatched, or weaker parse verification markers",
+      "bulk-sync parse marker invalidation @unit invalidates a stale parse marker before a worker starts writing",
+      "bulk-sync parse marker invalidation @unit leaves no parse completion marker when a worker fails",
+      "bulk-sync phase completion markers @unit clears an unmarked work directory instead of resuming partial output",
+      "bulk-sync phase completion markers @unit resumes a completed current-format parse and rejects an old format",
+      "bulk-sync phase completion markers @unit resumes a completed dump by rerunning parse",
+      "bulk-sync phase completion markers @unit writes phase markers only after each phase completes"
+    ],
+    "9e66720214c455c3": [
+      "LevelUpDb stored block list (N prefix) adds and retrieves stored blocks",
+      "LevelUpDb stored block list (N prefix) removes a stored block"
+    ],
+    "9ff539eb525d73c4": [
+      "XChainUtxoTracker (more) isSynced reflects tracker.synced field"
+    ],
+    "a061980913266eaf": [
+      "API: JSON-RPC batch notifications hold their gate slot answers only the id-carrying entries of a mixed batch and holds the slot for the rest",
+      "API: JSON-RPC batch notifications hold their gate slot keeps the slot for a notification-only batch until its read settles",
+      "API: JSON-RPC batch notifications hold their gate slot releases the slot once a failing notification settles"
+    ],
+    "a101b5088adf4782": [
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.18.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins brace-expansion at or above 5.0.9",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins fast-uri at or above 3.1.5",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins form-data at or above 4.0.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins glob at or above 14.0.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins ip-address at or above 10.3.1",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins js-yaml at or above 4.3.1",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.9",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins serialize-javascript at or above 7.0.5",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins shell-quote at or above 1.9.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins tmp at or above 0.2.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.18.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every brace-expansion entry in package-lock.json is at or above 5.0.9",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every fast-uri entry in package-lock.json is at or above 3.1.5",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every form-data entry in package-lock.json is at or above 4.0.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every glob entry in package-lock.json is at or above 14.0.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every ip-address entry in package-lock.json is at or above 10.3.1",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every js-yaml entry in package-lock.json is at or above 4.3.1",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.9",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every serialize-javascript entry in package-lock.json is at or above 7.0.5",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every shell-quote entry in package-lock.json is at or above 1.9.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every tmp entry in package-lock.json is at or above 0.2.6",
+      "Security: remediated dependency advisories @regression @tier4 ADV-3: minimatch can still brace-expand through the overridden brace-expansion",
+      "Security: remediated dependency advisories @regression @tier4 ADV-4: brace-expansion survives the CVE-2026-14257 unbounded-length input",
+      "Security: remediated dependency advisories @regression @tier4 ADV-5: the installed axios reports a patched runtime version"
+    ],
+    "a15893e363b9a837": [
+      "Regression: a hole in the undo window halts instead of crash-looping re-reads the window from the store before calling a block missing",
+      "Regression: a hole in the undo window halts instead of crash-looping tags the rollback unrecoverable on the first attempt when the block is missing from the window"
+    ],
+    "a1f7a6ebbebfd22b": [
+      "Fuzz: API Endpoints (P3) JSON-RPC endpoints JSON-RPC handles fuzzed method names without crashing",
+      "Fuzz: API Endpoints (P3) JSON-RPC endpoints JSON-RPC handles malformed request bodies",
+      "Fuzz: API Endpoints (P3) JSON-RPC endpoints get_input_from_key_pattern rejects short patterns",
+      "Fuzz: API Endpoints (P3) JSON-RPC endpoints ping always succeeds",
+      "Fuzz: API Endpoints (P3) REST endpoints GET /balance/:address always returns valid HTTP response",
+      "Fuzz: API Endpoints (P3) REST endpoints GET /firstseen/:address always returns valid HTTP response",
+      "Fuzz: API Endpoints (P3) REST endpoints GET /info/:address always returns valid HTTP response",
+      "Fuzz: API Endpoints (P3) REST endpoints GET /utxos/:address always returns valid HTTP response",
+      "Fuzz: API Endpoints (P3) REST endpoints error responses never contain stack traces or file paths"
+    ],
+    "a3547817a8ee1aeb": [
+      "LevelUpDb input operations (I prefix) inserts and retrieves an input",
+      "LevelUpDb input operations (I prefix) returns null for unspent output"
+    ],
+    "a36cad0809895450": [
+      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight handles a block missing from B-records (height=-1)",
+      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight returns empty array when no stored blocks",
+      "XChainUtxoTracker (more) loadLastBlocksSortedByHeight returns hashes sorted by ascending height"
+    ],
+    "a551bc3b870d3fcd": [
+      "LAST_BLOCK_* pointer repair counter counts one committed scan repair of a pointer naming a missing block",
+      "LAST_BLOCK_* pointer repair counter does not count a repair whose durable commit fails",
+      "LAST_BLOCK_* pointer repair counter tells a pointer already on the committed tip from one that must move",
+      "LAST_BLOCK_* pointer repair reaches disk CONTROL: the pre-fix bare setters stage into the constructor Map and are lost",
+      "LAST_BLOCK_* pointer repair reaches disk commitLastBlockPointerRepair survives the loop reopening a batch",
+      "LAST_BLOCK_* pointer repair reaches disk leaves no batch open for the caller to strand",
+      "LAST_BLOCK_* pointer repair reaches disk neither repair site writes the pointer with bare setters"
     ],
     "a631a523dec18cdc": [
       "LevelUpDb (extended coverage) exported error classes AddressTooLargeError has correct properties",
@@ -1639,17 +1839,39 @@
       "LevelUpDb (extended coverage) Buffer-based key builder length guards kScriptBlkFromBuf succeeds with a correctly-sized buffer",
       "LevelUpDb (extended coverage) Buffer-based key builder length guards kScriptBlkFromBuf throws on a short scriptPubKey buffer"
     ],
+    "ac7c47e31ffd5a09": [
+      "bootstrap snapshot waits for every pipeline process @regression handles a dead compressor pipe and waits for every child before rejecting",
+      "bootstrap snapshot waits for every pipeline process @regression publishes the checksum only after all close events in either order",
+      "bootstrap snapshot waits for every pipeline process @regression rejects when pv fails after the compressor and removes the canonical sidecar",
+      "bootstrap snapshot waits for every pipeline process @regression rejects when tar fails after the compressor and removes the canonical sidecar"
+    ],
+    "ad0572770d1bc28a": [
+      "sync-loop shutdown during boot honours a drain requested during the awaited boot prelude"
+    ],
+    "ade51ec19b0c4de1": [
+      "rollBackToNodeTip refusal after deletes does not idle at tip once the node tip is restored to the old height",
+      "rollBackToNodeTip refusal after deletes mempool readiness leaves readiness alone after a refusal that deleted nothing",
+      "rollBackToNodeTip refusal after deletes mempool readiness withdraws readiness and runs a fresh pass after a refusal that followed deletes",
+      "rollBackToNodeTip refusal after deletes re-reads the cursor from the store after a refusal that followed deletes",
+      "rollBackToNodeTip refused-walk accounting order does not count a refusal that deleted no blocks",
+      "rollBackToNodeTip refused-walk accounting order publishes a completed walk before entering the refusal sleep"
+    ],
     "ae2b0e2fdb99b117": [
       "LTC test-network P2SH version-2 address queries getBalanceInfo does not throw on a 0x3a address",
       "LTC test-network P2SH version-2 address queries getFirstSeen resolves a 0x3a address against the same scriptHash as 0xc4",
       "LTC test-network P2SH version-2 address queries has the LTC regtest and mainnet network definitions",
       "LTC test-network P2SH version-2 address queries rejects garbage on regtest and a 0x3a address on mainnet"
     ],
-    "ae60d05dbb324836": [
+    "af64eb0a0a0a6454": [
       "LevelUpDb key-schema invariants kBlkScript/kBlkScriptFromBuf: hex and Buffer builders are byte-identical",
       "LevelUpDb key-schema invariants kBlkScript: emits its documented exact 65-byte layout",
       "LevelUpDb key-schema invariants kBlock: emits its documented exact 33-byte layout",
       "LevelUpDb key-schema invariants kHintDel: emits its documented exact 69-byte layout",
+      "LevelUpDb key-schema invariants kHistory / kHistoryBlock: their prefix scans reach every key of one address or block",
+      "LevelUpDb key-schema invariants kHistory orders one address newest block first",
+      "LevelUpDb key-schema invariants kHistory: emits its documented exact 69-byte layout",
+      "LevelUpDb key-schema invariants kHistoryBlock: emits its documented exact 97-byte layout",
+      "LevelUpDb key-schema invariants kHistoryWatch: emits its documented exact 34-byte layout",
       "LevelUpDb key-schema invariants kInHint: emits its documented exact 69-byte layout",
       "LevelUpDb key-schema invariants kInput: emits its documented exact 37-byte layout",
       "LevelUpDb key-schema invariants kOutBlk: emits its documented exact 69-byte layout",
@@ -1716,13 +1938,6 @@
       "LevelUpDb (extended coverage) removeOutputsWithInputsBatch() throws the outpoint-naming diagnostic when a staged output is already gone (duplicate outpoint in one batch)",
       "LevelUpDb (extended coverage) removeOutputsWithInputsBatch() uses output cache (hit path) when output was recently inserted",
       "LevelUpDb (extended coverage) removeOutputsWithInputsBatch() warns and skips when hint is missing (pre-REMOVE_SPENT data)"
-    ],
-    "b387e72b35d1dc11": [
-      "staged restore discards a staging directory left by an interrupted restore",
-      "staged restore refuses a layout 1 archive before the wipe and keeps the live store",
-      "staged restore refuses an archive from a newer layout than this tracker reads",
-      "staged restore refuses an archive whose store holds no data",
-      "staged restore replaces the live store with a layout 2 archive and leaves no staging directory"
     ],
     "b50dc1acfa5ae63b": [
       "tracker health payloads judged by the real bootstrap gate GET /status fallback passes a tracker at the node tip",
@@ -1794,14 +2009,16 @@
       "Security: get_input_from_key_pattern guard + scan surface still accepts mixed-case valid hex",
       "Security: get_input_from_key_pattern guard + scan surface the length gate boundary is exactly 32 chars (31 rejected, 32 allowed)"
     ],
-    "ba6f2cb514c845e5": [
-      "mempool replacement and reorg invariants preserves the modeled UTXO set through add, replace, confirm, cleanup, and rewind"
-    ],
     "bba383e360639ee9": [
       "XChainUtxoTracker (more) undoBlocks per-network resolution bitcoin-mainnet resolves to BTC default",
       "XChainUtxoTracker (more) undoBlocks per-network resolution dogecoin-mainnet resolves to DOGE default",
       "XChainUtxoTracker (more) undoBlocks per-network resolution litecoin-mainnet resolves to LTC default",
       "XChainUtxoTracker (more) undoBlocks per-network resolution unknown network fails loud at construction instead of decoding under a default network"
+    ],
+    "bbd16f05ddb2b1be": [
+      "LevelUpDb (extended coverage) deleteInputsByHints() deletes a shared spend marker when its owner is pruned in the same batch",
+      "LevelUpDb (extended coverage) deleteInputsByHints() deletes all inputs across multiple txids",
+      "LevelUpDb (extended coverage) deleteInputsByHints() preserves a spend marker owned by a surviving replacement"
     ],
     "bc1b0c55164cf637": [
       "XChainUtxoTracker halt drops the readiness latches haltForResync clears synced and mempoolReconverged",
@@ -1833,6 +2050,12 @@
       "bulk-sync tip-safety clamp @regression leaves an explicit --to alone (the tip is unknown here; dump.js owns that guard)",
       "bulk-sync tip-safety clamp @regression never lowers a tip-safety the operator set above undoBlocks",
       "bulk-sync tip-safety clamp @regression raises a too-small tip-safety up to the per-chain undoBlocks"
+    ],
+    "bcc1d0e12c681c57": [
+      "body byte gate reserves and deadlines keeps a trusted reserve available after the public pool fills",
+      "body byte gate reserves and deadlines times out a stalled reservation and admits the next body",
+      "body byte gate source isolation caps one source without refusing a second source",
+      "body byte gate source isolation treats IPv4 and its mapped IPv6 form as one source"
     ],
     "be835def281b86a2": [
       "LevelUpDb (extended coverage) endTransaction(): batch error catch path throws wrapped Error when batch fails"
@@ -1890,6 +2113,15 @@
       "XChainUtxoTracker parseTxOutputs inserts transaction record when removeSpent=false",
       "XChainUtxoTracker two-pass processing (same-block spend) handles tx spending output from earlier tx in same block"
     ],
+    "c09575f39c64e77f": [
+      "stalled JSON body uploads hold no concurrency slot keeps another source available when one source fills its share",
+      "stalled JSON body uploads hold no concurrency slot keeps the trusted reserve available after the public body pool fills",
+      "stalled JSON body uploads hold no concurrency slot leaves the /status probe reserve free while GET /status bodies stall",
+      "stalled JSON body uploads hold no concurrency slot leaves the main cap free for other callers while POST bodies stall",
+      "stalled JSON body uploads hold no concurrency slot refuses uploads above the process-wide in-flight body byte budget",
+      "stalled JSON body uploads hold no concurrency slot still answers a stalled body once it completes",
+      "stalled JSON body uploads hold no concurrency slot stops a body parser at the read deadline before releasing its reservation"
+    ],
     "c25cb44d4a6505cf": [
       "LevelUpDb output hint operations (H prefix) inserts output hint and deletes outputs by hint"
     ],
@@ -1909,29 +2141,55 @@
     "c371728c357f4c8b": [
       "XChainUtxoTracker (more) addToLastBlocks deletedTransactionArray cleanup removes block from deletedTransactionArray when it ages out"
     ],
+    "c3d9c7ec1d800ad3": [
+      "exit flush drains every buffered batch before exit while the collector makes progress",
+      "exit flush exits after the bound when the collector never answers",
+      "exit flush ships buffered lines before the exit seam runs",
+      "exit flush ships the batch queued behind a send already in flight",
+      "exit flush still exits when the flush throws, and when none is registered",
+      "exit flush stops draining after a transport failure requeues the batch",
+      "exit flush wiring carries the shutdown handler's own closing line to the collector",
+      "exit flush wiring forces exit at the shutdown deadline when log flushing stalls",
+      "exit flush wiring is the exit path of the entry point and of the steady-state drain",
+      "exit flush wiring ships a fatal post-wipe restore line before exiting"
+    ],
     "c46a9e53a119cebb": [
       "Regression (cfa0902): input-hash reversal on a copy a coinbase input (0xFFFFFFFF) is skipped, leaving its hash untouched",
       "Regression (cfa0902): input-hash reversal on a copy does not mutate the shared input hash buffer across repeated parses",
       "Regression (cfa0902): input-hash reversal on a copy recovers the same correct prevTxHash on both parses (no double-reversal)"
+    ],
+    "c8cb2d8267d6dc04": [
+      "XChainUtxoTracker (more) constructor defaults initializes drainRequested to false",
+      "XChainUtxoTracker (more) constructor defaults initializes keepParsing to true",
+      "XChainUtxoTracker (more) constructor defaults initializes mempoolBusy to false",
+      "XChainUtxoTracker (more) constructor defaults initializes pendingKMCleanup to empty array",
+      "XChainUtxoTracker (more) constructor defaults sets auxPow from the coin wireFormat, not the passed flag"
     ],
     "c9250290ae18e038": [
       "Regression: an empty undo window at entry is refused at the first divergence with the fork depth, deleting nothing",
       "Regression: an empty undo window at entry says the count is unknown on a store that predates the watermark",
       "Regression: an empty undo window at entry still returns normally when nothing diverges, for callers that keep no window"
     ],
-    "c942a9324c8223f9": [
-      "bufferutils patch twin parity with xchain-decoder @regression src/chain/apply_bufferutils_patch.js is byte-identical in both repos",
-      "bufferutils patch twin parity with xchain-decoder @regression src/chain/bufferutils.js is byte-identical in both repos"
+    "c985cbf9d591b42d": [
+      "bulk-sync boot default target cleanup does not treat a sibling that shares the target name prefix as nested",
+      "bulk-sync boot default target cleanup keeps the cleared target openable as an empty LevelDB beside retained work",
+      "bulk-sync boot default target cleanup names a nested work directory as removed and an outside one as retained",
+      "bulk-sync boot default target cleanup removes the real target without a synchronous delete that blocks the hard-exit timer",
+      "bulk-sync boot default target cleanup treats a missing interrupted target as already clean",
+      "bulk-sync boot stop drain installs removable boot signal listeners before the API handoff",
+      "bulk-sync boot stop drain keeps a completed target and makes repeated stop calls idempotent",
+      "bulk-sync boot stop drain polls until every process in the detached group has exited",
+      "bulk-sync boot stop drain reports a failed interrupted-target cleanup as an unclean shutdown",
+      "bulk-sync boot stop drain reports a surviving process group as unclean without removing the target",
+      "bulk-sync boot stop drain signals the detached process group, not only its leader",
+      "bulk-sync boot stop drain spawns the orchestrator as a process group and wires the early drain",
+      "bulk-sync boot stop drain treats permission-denied probes as live groups and ESRCH as drained",
+      "bulk-sync boot stop drain waits for surviving descendants after leader exit before removing the target",
+      "bulk-sync boot stop drain wakes the node-sync poll delay immediately when stop starts"
     ],
     "c9bf8c6e102d04fd": [
       "BlockchainConnector getRawMempool returns array of txids",
       "BlockchainConnector getRawMempool throws on null result"
-    ],
-    "ca0e61c885024a27": [
-      "LAST_BLOCK_* pointer repair reaches disk CONTROL: the pre-fix bare setters stage into the constructor Map and are lost",
-      "LAST_BLOCK_* pointer repair reaches disk commitLastBlockPointerRepair survives the loop reopening a batch",
-      "LAST_BLOCK_* pointer repair reaches disk leaves no batch open for the caller to strand",
-      "LAST_BLOCK_* pointer repair reaches disk neither repair site writes the pointer with bare setters"
     ],
     "ca8fa416b5e8a763": [
       "observability/installObservability buckets an unmatched path by first segment so URLs cannot explode cardinality",
@@ -2003,6 +2261,10 @@
       "observability/patchConsole resolves printf format strings and keeps an Error stack, via util.format",
       "observability/patchConsole routes console.* through the shim, mapping log to info"
     ],
+    "cb892c14c4d52801": [
+      "mempool replacement and reorg invariants keeps a replacement spend marker when the original is retained off tip and pruned later",
+      "mempool replacement and reorg invariants preserves the modeled UTXO set through add, replace, confirm, cleanup, and rewind"
+    ],
     "cbc5d4971393ff7b": [
       "XChainUtxoTracker sync loop: txids sharing an 8-byte prefix keeps the unspent output of a tx whose txid shares its first 8 bytes with a spent one"
     ],
@@ -2016,6 +2278,10 @@
       "XChainUtxoTracker sync loop: catch-up wait log latch announces no end of initial block download before a later real rollback",
       "XChainUtxoTracker sync loop: catch-up wait log latch logs the wait warn line again for a second wait after the first ended at our tip",
       "XChainUtxoTracker sync loop: catch-up wait waits on a node in initial block download below our tip, then rolls back once it leaves"
+    ],
+    "cc17839fa98b1ee2": [
+      "legacy bootstrap converter refusal @regression does not inspect or change any supplied path",
+      "legacy bootstrap converter refusal @regression refuses without arguments with rebuild guidance"
     ],
     "cc907fdbbfd57887": [
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] AuxPoW section with nothing after it: getBlockWithoutAuxPow rejects tagged auxPowParseFailure",
@@ -2080,6 +2346,10 @@
       "JSON-RPC readers with params null get_utxos never answers an internal error for null params",
       "JSON-RPC readers with params null still serves valid params"
     ],
+    "d19fad249d6a7b48": [
+      "externalSort progress phases drives the merge phase listener to log both transitions",
+      "externalSort progress phases emits sort-done after the last run and merge-done once the output is closed"
+    ],
     "d1a02d5689682c6c": [
       "get_sync_status tip and latch parity falls back to the last valid tip on failed and malformed live reads",
       "get_sync_status tip and latch parity floors synced and mempool readiness on the loop latch",
@@ -2138,14 +2408,6 @@
       "updateMempool transaction scope (write transaction must not span the fetch/sleep loop) leaves no open transaction and clears the busy flag when a batch fetch fails permanently",
       "updateMempool transaction scope (write transaction must not span the fetch/sleep loop) never holds an open mempool transaction during RPC fetch or inter-batch sleep"
     ],
-    "d4bae1918e06fc3f": [
-      "utxo-tracker boot consensus-pin verification derives the consensus network from the \"<fullname>-<network>\" key",
-      "utxo-tracker boot consensus-pin verification halts fail-closed on a pin mismatch, before any node connector or DB handle",
-      "utxo-tracker boot consensus-pin verification passes on the vendored bundle for every armed network",
-      "utxo-tracker boot consensus-pin verification runs the pin check before the WIRE_FORMAT auxPow decision",
-      "utxo-tracker boot consensus-pin verification the standalone bulk seeder verifies the pin too",
-      "utxo-tracker boot consensus-pin verification verifyConsensusPin skips on the (currently null) mainnet pin"
-    ],
     "d50d11ad3b1a8643": [
       "resolveCoinbaseMaturity override resolution order a non-positive or non-integer env override falls back to the per-chain default",
       "resolveCoinbaseMaturity override resolution order a non-positive or non-integer opts value falls back to the per-chain default",
@@ -2183,10 +2445,6 @@
       "LevelUpDb transaction operations (T prefix) inserts and retrieves a transaction",
       "LevelUpDb transaction operations (T prefix) returns empty array for unknown tx prefix"
     ],
-    "d677fbde2ba7d9a2": [
-      "XChainUtxoTracker stopParsing rejects after 10 tries if parsing never stops",
-      "XChainUtxoTracker stopParsing resolves when parsingStopped becomes true"
-    ],
     "d6893aeaf00f786b": [
       "XChainUtxoTracker (more) parseTransaction calls removeOutputWithInput when removeSpent=true (non-coinbase)",
       "XChainUtxoTracker (more) parseTransaction counts non-coinbase inputs",
@@ -2197,23 +2455,17 @@
       "XChainUtxoTracker (more) parseTransaction skips coinbase input and counts 0 inputs",
       "XChainUtxoTracker (more) parseTransaction skips non-standard inputs (standard_input=false)"
     ],
-    "d7282f1fa10623a4": [
-      "utxo-tracker sync-freshness metrics exposes the undo window size and its current depth",
-      "utxo-tracker sync-freshness metrics judges node-RPC staleness at scrape time, not at registration",
-      "utxo-tracker sync-freshness metrics leaves the commit series absent until the first commit",
-      "utxo-tracker sync-freshness metrics mirrors the lifetime reorg counter without double-counting across scrapes",
-      "utxo-tracker sync-freshness metrics publishes both gates on the scrape, labelled by gate",
-      "utxo-tracker sync-freshness metrics publishes the halt state a stopped tracker would otherwise only tell /status",
-      "utxo-tracker sync-freshness metrics reads not-stale and withholds the heartbeat before the first node-tip read",
-      "utxo-tracker sync-freshness metrics reads shed live at scrape time and never adds it to itself",
-      "utxo-tracker sync-freshness metrics reads the live tracker at scrape time, so a stalled poll shows a frozen stamp",
-      "utxo-tracker sync-freshness metrics refuses to register without a registry at all",
-      "utxo-tracker sync-freshness metrics registers nothing without a tracker",
-      "utxo-tracker sync-freshness metrics registers the tracker series alone when no gates are passed",
-      "utxo-tracker sync-freshness metrics renders the commit heartbeat in epoch SECONDS on the scrape surface",
-      "utxo-tracker sync-freshness metrics shows a loop hung at the tip as node_rpc_stale while synced and halted still read healthy",
-      "utxo-tracker sync-freshness metrics still registers the series when metrics are off, where only the endpoint is gated",
-      "utxo-tracker sync-freshness metrics survives a tracker whose fields are still null or -1"
+    "d695670039e89906": [
+      "BlockchainConnector malformed getblock hex getBlock leaves the verbose object of hexFormat=false alone",
+      "BlockchainConnector malformed getblock hex getBlock refuses a hex-mode reply that is a number",
+      "BlockchainConnector malformed getblock hex getBlock refuses a hex-mode reply that is an object",
+      "BlockchainConnector malformed getblock hex getBlock refuses a hex-mode reply that is non-hex characters",
+      "BlockchainConnector malformed getblock hex getBlock refuses a hex-mode reply that is odd length",
+      "BlockchainConnector malformed getblock hex getBlocksBatch refuses a batched reply that is a number, naming the height and hash",
+      "BlockchainConnector malformed getblock hex getBlocksBatch refuses a batched reply that is an object, naming the height and hash",
+      "BlockchainConnector malformed getblock hex getBlocksBatch refuses a batched reply that is non-hex characters, naming the height and hash",
+      "BlockchainConnector malformed getblock hex getBlocksBatch refuses a batched reply that is odd length, naming the height and hash",
+      "BlockchainConnector malformed getblock hex getBlocksBatch still returns whole hex untouched"
     ],
     "d795d5434270de33": [
       "identity pin tool builds a pin that compares equal to itself",
@@ -2241,6 +2493,14 @@
       "Fuzz: BlockchainConnector Response Handling (P2) malformed responses handles null response",
       "Fuzz: BlockchainConnector Response Handling (P2) malformed responses handles response with error field",
       "Fuzz: BlockchainConnector Response Handling (P2) malformed responses handles undefined data field"
+    ],
+    "d9edceaf2a4d1e3f": [
+      "reorg detection log severity @regression leaves the neighbouring progress and error lines alone",
+      "reorg detection log severity @regression warns rather than logs: \"A reorg has been detected....\"",
+      "reorg detection log severity @regression warns rather than logs: \"A same-height tip reorg has been detecte...\"",
+      "reorg detection log severity @regression warns rather than logs: \"Repaired the stored last-block pointer t...\"",
+      "reorg detection log severity @regression warns rather than logs: \"The blocks height for the same hash are ...\"",
+      "reorg detection log severity @regression warns rather than logs: \"WARNING! The last processed block height...\""
     ],
     "da99795848d2df7c": [
       "prototype method descriptors of split classes BlockchainConnector installs every part-module method non-enumerable and callable",
@@ -2277,6 +2537,22 @@
       "utxo-tracker crash handlers an uncaught exception emits one CRASH record and exits non-zero",
       "utxo-tracker crash handlers an unhandled rejection emits CRASH and lets the process continue",
       "utxo-tracker crash handlers api.js installs them from the entry-point guard and uses noteCrash on both exit paths"
+    ],
+    "db949dd71ab94910": [
+      "Regression (bulk-sync): concat artifacts left from an earlier parse rebuilds after a new parse in the same work dir",
+      "Regression (bulk-sync): concat artifacts left from an earlier parse rebuilds after a parse that stopped part way",
+      "Regression (bulk-sync): concat artifacts left from an earlier parse rebuilds artifacts that have no completed concat record",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when a block height is out of sequence",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when bytes follow the last block record",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when the file is cut at a block record boundary",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when the file is cut inside a block record",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when the header block count disagrees with its height range",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when the header claims a fixed record size",
+      "Regression (bulk-sync): rerun with a damaged all-meta.dat rebuilds when the header version is not the current one",
+      "Regression (bulk-sync): rerun with a damaged fixed-record artifact rebuilds an all-outputs.dat whose record size is 0",
+      "Regression (bulk-sync): rerun with a damaged fixed-record artifact rebuilds an all-spends.dat whose record size is 0",
+      "Regression (bulk-sync): rerun with a damaged fixed-record artifact rebuilds when a meta stream sits where all-outputs.dat belongs",
+      "Regression (bulk-sync): rerun with intact concat artifacts skips the concat and leaves all three artifacts in place"
     ],
     "dbfd454d56a43e97": [
       "invalid source size keeps its bootstrap task record compressDirPigz contains no delete of its own task record",
@@ -2360,6 +2636,19 @@
       "Security: global in-flight concurrency cap resolveLimit keeps the default for a prefix-numeric or fractional typo, rather than disabling the gate",
       "Security: global in-flight concurrency cap resolveLimit still trims a well-formed value and keeps the deliberate 0 hatch"
     ],
+    "e00c25c49cc6b5cd": [
+      "BlockchainConnector getBlocksBatchWithoutAuxPow fetches hash+header+block batches and strips AuxPoW bytes",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow rejects a non-hex 64-char string as a batch block hash with an untagged error before getblockheader",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow rejects a number as a batch block hash with an untagged error before getblockheader",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow rejects a short string as a batch block hash with an untagged error before getblockheader",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow rejects an object as a batch block hash with an untagged error before getblockheader",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow returns an uppercase getblockhash answer lowercased",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow returns empty array for empty heights",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow strips AuxPoW by structural parse when getblockheader returns 160 chars but AuxPoW bit is set (Dogecoin Core 1.14)",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a block batch entry is null",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a hash batch entry is null",
+      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a header batch entry is null"
+    ],
     "e02bab5a47fab48a": [
       "E2E: Chain Reorganization via start() Loop D1: reorg detection and recovery detects reorg, rolls back, and re-syncs to the new chain",
       "E2E: Chain Reorganization via start() Loop D2: multi-block reorg (3 blocks replaced) rolls back multiple blocks and indexes the replacement chain",
@@ -2372,6 +2661,11 @@
       "BlockchainConnector getRawTransaction retries on failure up to 10 times",
       "BlockchainConnector getRawTransaction returns raw hex on success",
       "BlockchainConnector getRawTransaction succeeds after transient failures"
+    ],
+    "e1228aed1b42dd94": [
+      "bridge gateway discovery decodes the Linux default route gateway from little-endian hex",
+      "bridge gateway discovery finds the first host of each non-internal IPv4 interface subnet",
+      "bridge gateway discovery normalizes IPv4-mapped addresses before policy comparisons"
     ],
     "e3a7b9dda6245b6c": [
       "LevelUpDb (extended coverage) Hex-string key builder length guards (uuid:d59a4d11) kBlkScript succeeds with two 64-hex inputs",
@@ -2387,6 +2681,25 @@
     "e48fe1d750442e00": [
       "Boundary: Confirmation calculations calculates confirmations = 1 when output is at chain tip",
       "Boundary: Confirmation calculations calculates correct confirmations for genesis block output"
+    ],
+    "e4cdb305657946cf": [
+      "JSON-RPC batch entry shape answers 400 / -32600 for a batch holding a nested array, with no error log and no orphaned rejection",
+      "JSON-RPC batch entry shape answers 400 / -32600 for a batch holding a null beside a valid request, with no error log and no orphaned rejection",
+      "JSON-RPC batch entry shape answers 400 / -32600 for a batch holding a null entry, with no error log and no orphaned rejection",
+      "JSON-RPC batch entry shape answers 400 / -32600 for a batch holding a number, with no error log and no orphaned rejection",
+      "JSON-RPC batch entry shape answers 400 / -32600 for a batch holding a string, with no error log and no orphaned rejection",
+      "JSON-RPC batch entry shape never runs an admin method that rides in a batch with a null entry",
+      "JSON-RPC batch entry shape still answers a well-formed batch"
+    ],
+    "e59b04f9cede2619": [
+      "tracker per-IP rate limiter and X-Forwarded-For a declared hop count still gives each forwarded client its own bucket",
+      "tracker per-IP rate limiter and X-Forwarded-For a forged X-Forwarded-For does not grant a fresh bucket when no hop count is set",
+      "tracker per-IP rate limiter and X-Forwarded-For resolves the hop count to 0 by default and refuses values that would trust client entries",
+      "tracker per-IP rate limiter trusted peers allows an explicit empty centralized setting to disable the default",
+      "tracker per-IP rate limiter trusted peers does not trust a forged forwarded address when no proxy hop is trusted",
+      "tracker per-IP rate limiter trusted peers keeps every build available in a five-minute two-client rail replay with no setting injected",
+      "tracker per-IP rate limiter trusted peers matches exact addresses and CIDRs while invalid entries fail closed",
+      "tracker per-IP rate limiter trusted peers still refuses an untrusted caller after the configured budget"
     ],
     "e7dfd3ced99c1b53": [
       "Regression: the reorg rollback budget survives a restart boot signal for a window that came back short charges the rollback against the depth the store had reached, not the nominal window",
@@ -2492,12 +2805,6 @@
       "directory layout contract keeps the retired kebab-case and camelCase paths gone",
       "directory layout contract leaves all 22 non-suite support files at their original basename"
     ],
-    "ec8c2cec6934e63c": [
-      "reorg detection log severity @regression leaves the neighbouring progress and error lines alone",
-      "reorg detection log severity @regression warns rather than logs: \"A reorg has been detected....\"",
-      "reorg detection log severity @regression warns rather than logs: \"A same-height tip reorg has been detecte...\"",
-      "reorg detection log severity @regression warns rather than logs: \"WARNING! The last processed block height...\""
-    ],
     "ecfc3dcdf9579437": [
       "bulk-sync dump AuxPoW strip fallback passes a non-AuxPoW chain straight through getBlocksBatch",
       "bulk-sync dump AuxPoW strip fallback reassembles only the block whose strip fails and keeps height order",
@@ -2505,13 +2812,8 @@
       "bulk-sync dump AuxPoW strip fallback rethrows an untagged batch error without any per-block refetch",
       "bulk-sync dump AuxPoW strip fallback rethrows an untagged per-block error without reassembling"
     ],
-    "ee9f5820db4f0b76": [
-      "BlockchainConnector getBlocksBatchWithoutAuxPow fetches hash+header+block batches and strips AuxPoW bytes",
-      "BlockchainConnector getBlocksBatchWithoutAuxPow returns empty array for empty heights",
-      "BlockchainConnector getBlocksBatchWithoutAuxPow strips AuxPoW by structural parse when getblockheader returns 160 chars but AuxPoW bit is set (Dogecoin Core 1.14)",
-      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a block batch entry is null",
-      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a hash batch entry is null",
-      "BlockchainConnector getBlocksBatchWithoutAuxPow throws when a header batch entry is null"
+    "ed8d538f06fb1b36": [
+      "XChainUtxoTracker sync loop: malformed block hex retries a truncated batched getblock reply and then indexes"
     ],
     "ef9e1468f6ed478e": [
       "LevelUpDb (extended coverage) encodeOutput/decodeOutput with height=-1 stores and retrieves height -1 correctly (mempool sentinel)"
@@ -2561,6 +2863,21 @@
       "Chaos: State Corruption Exp 6: Chain Reorganization During Uncommitted Batch reorg restores spent outputs from K/M archives",
       "Chaos: State Corruption Exp 6: Chain Reorganization During Uncommitted Batch replacement blocks can be processed after reorg discards batch",
       "Chaos: State Corruption Exp 6: Chain Reorganization During Uncommitted Batch uncommitted batch blocks are discarded on reorg"
+    ],
+    "f5625a5f9f823327": [
+      "POST /history: bounds bounds by height and by block time, both inclusive",
+      "POST /history: bounds refuses a from_ bound above its to_ bound",
+      "POST /history: entries answers a watched address with no history with no entries",
+      "POST /history: entries answers one entry per transaction, newest first, with each address's share",
+      "POST /history: entries serves amounts above 2^53 exactly and counts a repeated address once",
+      "POST /history: paging ends a page where every address has been read, so no transaction loses a share",
+      "POST /history: paging refuses a cursor it did not issue",
+      "POST /history: paging serves the same entries paged as in one read",
+      "POST /history: refusals refuses a missing, empty or non-string address list",
+      "POST /history: refusals refuses a non-integer limit",
+      "POST /history: refusals refuses more than twenty addresses, counted before duplicates collapse",
+      "POST /history: refusals refuses the whole batch for one malformed address, naming it",
+      "POST /history: scan ceiling stops a filtered scan at its ceiling with a cursor, and the next page finishes it"
     ],
     "f82e69f3f90de18c": [
       "Malformed address is a client error, not an internal fault real tracker behind the API GET /balance/:address answers 8000-char segment with 400 and logs no error",
@@ -2661,6 +2978,18 @@
       "LevelUpDb value-encoder width guards encodeTx (blockHash) no-arg path still returns the 32-byte ZERO_HASH buffer",
       "LevelUpDb value-encoder width guards encodeTx (blockHash) throws with the function name on a wrong-width blockHash"
     ],
+    "ff276c5a03ba9c1f": [
+      "native history backfill: a reorg under an unfinished backfill restarts the address below the fork and ends with the replacement chain's rows",
+      "native history backfill: chunks scanned before a restart are refused at commit, and the restarted scan's are written",
+      "native history backfill: fetching blocks reassembles a block whose batch and strip fetches both fail on a parse fault",
+      "native history backfill: progress writes for a deep address does not grow the progress bytes with the open set at a fixed chain length",
+      "native history backfill: progress writes for a deep address resumes from a lagging checkpoint to the same rows as an uninterrupted walk",
+      "native history backfill: progress writes for a deep address stores an unavailable record with the chunk that crosses the ceiling",
+      "native history backfill: progress writes for a deep address writes progress bytes bounded per block scanned, not open outputs times chunks",
+      "native history backfill: rebuilding a newly watched address's past lets a reorg unwind rebuilt rows and records the replacement blocks live",
+      "native history backfill: rebuilding a newly watched address's past writes the same rows live ingest writes for the same blocks, in one pass for the batch",
+      "native history backfill: resuming picks an address up from its last committed chunk after the runner is stopped and reloaded"
+    ],
     "ff81b920df893092": [
       "Security: hostile address rejection a valid but unknown address returns empty results \u2014 no cross-address bleed",
       "Security: hostile address rejection getBalanceInfo rejects 1 KB of junk (throws, no scan)",
@@ -2703,13 +3032,13 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 178,
-      "titleCount": 1404,
+      "fileCount": 205,
+      "titleCount": 1623,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
         "test/unit/address_type_ltc_p2sh_v2.test.js": "06dbe13605b0acf6",
-        "test/unit/api.test.js": "0212006cb7b8151c",
+        "test/unit/api.test.js": "811317cef4828c58",
         "test/unit/api.test/01_post_json_rpc.test.js": "4667f0ce38150d86",
         "test/unit/api.test/02_admin_method_auth.test.js": "428d3fa432a9e2fc",
         "test/unit/api.test/03_json_rpc_batch_cap.test.js": "413cd82594213924",
@@ -2719,50 +3048,61 @@
         "test/unit/api.test/07_malformed_address_client_error.test.js": "f82e69f3f90de18c",
         "test/unit/api.test/07_parser_error_json.test.js": "136c03972a97db59",
         "test/unit/api.test/08_address_too_large_json_rpc_code.test.js": "56f5b8d8a1272956",
-        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "3c5b4639919c080a",
+        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "c09575f39c64e77f",
+        "test/unit/api.test/09_batch_entry_shape.test.js": "e4cdb305657946cf",
+        "test/unit/api.test/09_body_byte_budget_floor.test.js": "29720600ec212cb1",
+        "test/unit/api.test/10_is_quiescent_bounded_probe.test.js": "2cc83bb70bf112d6",
         "test/unit/apply_bufferutils_patch.test.js": "d002ffc05ec60ec9",
         "test/unit/auxpow_codec.test.js": "8cb7d9867d28a1ea",
-        "test/unit/auxpow_reassembly.test.js": "440a112a9eb2aa93",
+        "test/unit/auxpow_reassembly.test.js": "9b81d4a6e28d0d60",
         "test/unit/bigint_bufferutils_boot.test.js": "885441395975e417",
         "test/unit/bin_tools/pin_identity.test.js": "d795d5434270de33",
-        "test/unit/block_decoder_twin_parity.test.js": "9f6316c5fe7f28c2",
+        "test/unit/block_decoder_twin_parity.test.js": "7536294d712a8327",
         "test/unit/blockchain_connector.test.js": "64f8031f46b9d027",
         "test/unit/blockchain_connector.test/01_get_block_without_aux_pow.test.js": "034cc446256d290e",
         "test/unit/blockchain_connector.test/02_get_raw_mempool.test.js": "c9bf8c6e102d04fd",
         "test/unit/blockchain_connector.test/03_get_raw_transaction.test.js": "e0a224e0f02ad913",
         "test/unit/blockchain_connector.test/04_get_raw_transactions.test.js": "f5549960e534da36",
-        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "7eaadb9fe3b4bede",
+        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "8ec856010daff65c",
         "test/unit/blockchain_connector.test/06_get_raw_transaction_tx_no_longer_present.test.js": "467be5385c38946f",
         "test/unit/blockchain_connector.test/07_endpoint_failover.test.js": "4766267d8f3fd267",
         "test/unit/blockchain_connector.test/07_get_block_error_branch.test.js": "cbe9f1df5b3d35d6",
         "test/unit/blockchain_connector.test/08_post_with_retry.test.js": "528ecfd3b5f6b675",
-        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "ee9f5820db4f0b76",
+        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "e00c25c49cc6b5cd",
         "test/unit/blockchain_connector.test/10_rpc_credential_log_sanitization.test.js": "72c9c5f2d2749796",
-        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "4ba92d9414ccb57c",
+        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "1fc136827a55ac19",
+        "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
+        "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
         "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
-        "test/unit/bootstrap_restore/staged_restore.test.js": "b387e72b35d1dc11",
+        "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
+        "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
+        "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
+        "test/unit/bootstrap_restore/staged_restore.test.js": "0968a9b8f5229b85",
         "test/unit/bootstrap_signing_key_parity.test.js": "0f932685ab1ce995",
         "test/unit/boundary.test.js": "eb8fcdf53ea1f549",
         "test/unit/boundary.test/01_prefix_scan_isolation.test.js": "6029e040d21fcb7a",
         "test/unit/boundary.test/02_block_height_hash_storage.test.js": "408da0a5badfe9e3",
         "test/unit/boundary.test/03_output_hint_and_removal.test.js": "fdf63407251e73df",
         "test/unit/boundary.test/04_stored_blocks_tracking.test.js": "25651a435d61d7e7",
+        "test/unit/bridge_gateways.test.js": "e1228aed1b42dd94",
         "test/unit/bufferutils.test.js": "1398eb033337420a",
         "test/unit/bufferutils.test/01_bufferutils_local_patched_copy.test.js": "40e74a6d1e5f0747",
-        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "c942a9324c8223f9",
+        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "7bbd140ace67dd6f",
+        "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
+        "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
         "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
-        "test/unit/bulk_sync_stop_drain.test.js": "3c36729ccf826323",
+        "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
         "test/unit/bulk_sync_verify_defaults.test.js": "7c026e13fc369ff6",
         "test/unit/classiclevel_behavior.test.js": "0d9b037a95a3559c",
         "test/unit/coinbase_maturity.test.js": "d50d11ad3b1a8643",
-        "test/unit/coins_conformance.test.js": "63016c2f7cde007d",
+        "test/unit/coins_conformance.test.js": "25081038753497bc",
         "test/unit/config.test/01_leveldb_file_limits.test.js": "317fc6dd9d81cc56",
         "test/unit/config.test/02_bounded_caps.test.js": "7f51cdc6b00d0861",
-        "test/unit/consensus_pin_boot.test.js": "d4bae1918e06fc3f",
+        "test/unit/consensus_pin_boot.test.js": "1c20408ee24e32d6",
         "test/unit/cors_origin.test.js": "3e0a40d1f664d104",
         "test/unit/coverage_thresholds_sync.test.js": "fc3fcb853795d961",
         "test/unit/crash_handlers.test.js": "db91c94e6f61d81a",
@@ -2770,13 +3110,14 @@
         "test/unit/directory_layout_contract.test.js": "ec0fff9ceb8583eb",
         "test/unit/env_example_default_drift.test.js": "626387c4bdba0bfd",
         "test/unit/env_int.test.js": "dda742104ff960ff",
+        "test/unit/exit_flush/exit_flush.test.js": "c3d9c7ec1d800ad3",
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
-        "test/unit/key_schema_invariant.test.js": "ae60d05dbb324836",
-        "test/unit/last_block_pointer_repair_durability.test.js": "ca0e61c885024a27",
+        "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
+        "test/unit/last_block_pointer_repair_durability.test.js": "a551bc3b870d3fcd",
         "test/unit/level_up_db.test.js": "d66d018ed3ad0dd2",
         "test/unit/level_up_db.test/01_output_operations_o_prefix.test.js": "6bdc5e9527e6232b",
         "test/unit/level_up_db.test/02_output_hint_operations_h_prefix.test.js": "c25cb44d4a6505cf",
@@ -2799,7 +3140,7 @@
         "test/unit/level_up_db_more.test/06_get_values_from_key_pattern_error_re_throw.test.js": "42efd6428188a839",
         "test/unit/level_up_db_more.test/07_exported_error_classes.test.js": "a631a523dec18cdc",
         "test/unit/level_up_db_more.test/08_pagination_cursor_edge_cases.test.js": "6b05d135acb57506",
-        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "8e4a312735bd0283",
+        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "bbd16f05ddb2b1be",
         "test/unit/level_up_db_more.test/10_delete_outputs_by_hints.test.js": "61807a73489f390d",
         "test/unit/level_up_db_more.test/11_remove_transaction_if_exists.test.js": "d0c934cd16b1bc6a",
         "test/unit/level_up_db_more.test/12_get_last_block_comparison_branches.test.js": "b78e2de7b2f758ba",
@@ -2813,48 +3154,62 @@
         "test/unit/level_up_db_more.test/20_hex_string_key_builder_length_guards_uuid_d59a4d11.test.js": "e3a7b9dda6245b6c",
         "test/unit/lint_ratchet.test.js": "e85bd9503f345810",
         "test/unit/memory_budget.test.js": "75b9d5967e5ac217",
-        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "ba6f2cb514c845e5",
+        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "cb892c14c4d52801",
         "test/unit/mempool_replacement_reorg_invariants.test/02_discards_a_failed_replacement_batch_and_converges_on_retry.test.js": "cec287d87f07b201",
         "test/unit/mempool_replacement_reorg_invariants.test/03_rewinds_a_block_that_creates_and_spends_an_output_to_the_exa.test.js": "4a70127276db0f5a",
         "test/unit/mempool_replacement_reorg_invariants.test/04_spends_the_exact_full_txid_outpoint_when_two_transactions_sh.test.js": "10fcfbe89e8dd3ad",
         "test/unit/mempool_transaction_scope.test.js": "d35adb5bc8b6b3b8",
+        "test/unit/native_history/history_admission.test.js": "5fc70fc7cdc0d12e",
+        "test/unit/native_history/history_aged_prune_race.test.js": "47c85cd8b873d006",
+        "test/unit/native_history/history_backfill.test.js": "ff276c5a03ba9c1f",
+        "test/unit/native_history/history_ingest.test.js": "6a6d4add48aaaf17",
+        "test/unit/native_history/history_read_count.test.js": "25f8bf79c89b6e2d",
+        "test/unit/native_history/history_route.test.js": "f5625a5f9f823327",
         "test/unit/no_key_boot_warning.test.js": "f4e6bcaae0605057",
         "test/unit/node_catch_up_wait.test.js": "7a66b0c6bbe9113f",
         "test/unit/node_catching_up_status.test.js": "7dddb3b4d413084b",
         "test/unit/node_reachability_status.test.js": "7b7d1060c42ada9c",
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
+        "test/unit/observability_log_shipper_rework.test.js": "052b5820aeec09d8",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
         "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
-        "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
-        "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
+        "test/unit/rate_limit_trust_proxy.test.js": "e59b04f9cede2619",
+        "test/unit/relaunch_drain/relaunch_drain.test.js": "9c4d355a314b9571",
+        "test/unit/reorg_detection_warn_level.test.js": "d9edceaf2a4d1e3f",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
-        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "33a4577291f3b009",
+        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "ade51ec19b0c4de1",
         "test/unit/route_label_cardinality.test.js": "32ad84c6671c15f7",
-        "test/unit/security/configuration/dependency_advisories.test.js": "0f2abe37f99c5a17",
+        "test/unit/security/configuration/dependency_advisories.test.js": "a101b5088adf4782",
+        "test/unit/server/listener_lifetimes.test.js": "5b532b47dba71121",
+        "test/unit/server/rate_limit_bridge_gateway.test.js": "3ce5facd3f0bcc7a",
         "test/unit/server/rate_limit_log.test.js": "7ec0e492e9575308",
         "test/unit/shutdown.test.js": "ea3b600b0c62bafc",
         "test/unit/store/level_up_db/store_errors.test.js": "788ed4a56ee34750",
         "test/unit/store/level_up_db/store_layout.test.js": "dfdd67927b9d5953",
         "test/unit/store_lifecycle.test/01_leveldb_file_limits_wiring.test.js": "7552abc5a1c6538e",
         "test/unit/sync_loop/catch_up_wait.test.js": "cc102ff1df2238df",
+        "test/unit/sync_loop/drain_during_boot.test.js": "ad0572770d1bc28a",
         "test/unit/sync_loop/fetch_faults.test.js": "d5ccaab63b054737",
         "test/unit/sync_loop/forward_sync.test.js": "dec5adf2290da7ab",
+        "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
-        "test/unit/sync_loop/reorgs.test.js": "6912b93109063c7c",
+        "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
-        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "a2c86d8bd9140efa",
+        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
         "test/unit/sync_loop/tip_recovery.test.js": "dc95461adc25374b",
         "test/unit/sync_loop/txid_prefix_collision.test.js": "cbc5d4971393ff7b",
+        "test/unit/sync_loop/undo_watermark_discard.test.js": "6f91990a1a09c335",
+        "test/unit/sync_loop/undo_watermark_discard_sites.test.js": "37c78413d8982fc8",
         "test/unit/tip_below_refusal_latch_reset.test.js": "7e9ccce277a982a9",
         "test/unit/tip_below_transient_settle.test.js": "eb803dffb9c6f154",
-        "test/unit/tx_block_index.test.js": "5f28ec940fa19da4",
+        "test/unit/tx_block_index.test.js": "06449b1c4d86a7ef",
         "test/unit/txindex_probe.test.js": "dcb53d3b34c6aec9",
-        "test/unit/undo_blocks.test.js": "a45db6419dc56fd4",
+        "test/unit/undo_blocks.test.js": "9b908edf8378f611",
         "test/unit/unrecoverable_reorg_halt.test.js": "bc1b0c55164cf637",
         "test/unit/util.test.js": "2f254003b23cc27c",
-        "test/unit/utxo_tracker_metrics.test.js": "d7282f1fa10623a4",
+        "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
         "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
@@ -2866,7 +3221,7 @@
         "test/unit/xchain_utxo_tracker.test/02_get_utxos_address.test.js": "f49809cba4d12790",
         "test/unit/xchain_utxo_tracker.test/03_get_first_seen.test.js": "5965fc45a9a982e6",
         "test/unit/xchain_utxo_tracker.test/04_last_blocks_management.test.js": "55f1ff3f9ca37e25",
-        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "d677fbde2ba7d9a2",
+        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "4862c85029a80383",
         "test/unit/xchain_utxo_tracker_more.test.js": "06a94834aca5941f",
         "test/unit/xchain_utxo_tracker_more.test/01_undo_blocks_per_network_resolution.test.js": "bba383e360639ee9",
         "test/unit/xchain_utxo_tracker_more.test/02_get_address_type.test.js": "de11718b451f0093",
@@ -2883,12 +3238,13 @@
         "test/unit/xchain_utxo_tracker_more.test/13_verify_reorg_height_mismatch_db_recovery_branch.test.js": "fd518a64ba27b1bf",
         "test/unit/xchain_utxo_tracker_more.test/14_stop_parsing_mempool_interval_cleanup.test.js": "3cb397be3365aeb9",
         "test/unit/xchain_utxo_tracker_more.test/15_is_synced.test.js": "9ff539eb525d73c4",
-        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "5ffe158c6ebc0461"
+        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "c8cb2d8267d6dc04",
+        "test/unit/xchain_utxo_tracker_more.test/17_unspendable_outputs.test.js": "75eb7fa7d83f651e"
       }
     },
     "test:all": {
-      "fileCount": 262,
-      "titleCount": 1961,
+      "fileCount": 298,
+      "titleCount": 2218,
       "files": {
         "test/boundary/confirmations.test.js": "1435998dbed674e5",
         "test/boundary/key_range_scan.test.js": "6f265b450aa35233",
@@ -2918,12 +3274,18 @@
         "test/regression/api/jsonrpc_null_params.test.js": "d1076645d71ee626",
         "test/regression/api/sync_status_hung_node_bounded.test.js": "c2a407b551e5246d",
         "test/regression/api/utxos_after_without_limit_rejected.test.js": "d7c12fcea7bd3a40",
+        "test/regression/bootstrap/bootstrap_failed_snapshot_progress_terminal.test.js": "557c135f1ecdc23f",
         "test/regression/bootstrap/bootstrap_invalid_size_keeps_task.test.js": "dbfd454d56a43e97",
+        "test/regression/bootstrap/bootstrap_late_upstream_failure.test.js": "ac7c47e31ffd5a09",
         "test/regression/bootstrap/bootstrap_snapshot_digest_flush.test.js": "bf3e0358e24c0283",
         "test/regression/bootstrap/delete_dir_error_keeps_cause.test.js": "1f86d54db8b00440",
+        "test/regression/bootstrap/legacy_converter_refusal.test.js": "cc17839fa98b1ee2",
         "test/regression/bootstrap/query_freshness_and_bootstrap_recovery.test.js": "19f376a5e1bba84a",
+        "test/regression/bootstrap/restore_late_upstream_failure.test.js": "98432f732a3d955e",
         "test/regression/bulk_sync/bulk_sync_chain_continuity.test.js": "f35f0cb26aee6fa7",
         "test/regression/bulk_sync/bulk_sync_coinbase.test.js": "3e96917faee6b823",
+        "test/regression/bulk_sync/bulk_sync_concat_reuse.test.js": "db949dd71ab94910",
+        "test/regression/bulk_sync/bulk_sync_external_sort_4gib.test.js": "2d1f7b616ca853d7",
         "test/regression/bulk_sync/bulk_sync_layout_parity.test.js": "d27f7dc5c1187638",
         "test/regression/bulk_sync/bulk_sync_merkle.test.js": "33468fe39c1a3b71",
         "test/regression/bulk_sync/bulk_sync_nonempty_db_refusal.test.js": "87f55ec6c1e89a43",
@@ -2931,12 +3293,13 @@
         "test/regression/bulk_sync/bulk_sync_remove_spent_parity.test.js": "0639ce21d1a8ecbb",
         "test/regression/bulk_sync/bulk_sync_resume_manifest.test.js": "3b78e1c0d9710e5e",
         "test/regression/bulk_sync/bulk_sync_spend_rule_parity.test.js": "dc077a9c5a3853ae",
-        "test/regression/bulk_sync/bulk_sync_tx_index_parity.test.js": "8be2a067defe36c9",
+        "test/regression/bulk_sync/bulk_sync_tx_index_parity.test.js": "99fce1848130c28a",
         "test/regression/bulk_sync/bulk_sync_txid_parity.test.js": "f9219daad6235f68",
         "test/regression/bulk_sync/bulk_sync_txid_prefix_collision.test.js": "be933f10e062907a",
         "test/regression/bulk_sync/bulk_sync_w_index.test.js": "693374d467e430be",
         "test/regression/bulk_sync/bulk_sync_z_index_window.test.js": "db3ca2c81fcddc14",
         "test/regression/chain/coinbase_maturity.test.js": "343ad34ecbf9187c",
+        "test/regression/chain/coinbase_maturity.test/01_balance_info.test.js": "2d16b08032e37e59",
         "test/regression/chain/connector_cred_scrub_and_batch_cardinality.test.js": "5459bd15f720b5b0",
         "test/regression/chain/get_block_hash_validation.test.js": "1dd4ffd25d37e3cf",
         "test/regression/chain/midbatch_reorg_and_fetch_desync.test.js": "201b1ce8f230c3cd",
@@ -2944,6 +3307,7 @@
         "test/regression/chain/reorg_restart_undo_budget.test/01_boot_signal.test.js": "e7dfd3ced99c1b53",
         "test/regression/chain/reorg_undo_window_per_chain.test.js": "8075b828b9048d78",
         "test/regression/chain/spend_hint_buffer_mutation.test.js": "c46a9e53a119cebb",
+        "test/regression/reorg_window/discard_undo_watermark.test.js": "324e533c150f05c0",
         "test/regression/reorg_window/empty_window_above_tip.test.js": "77e16bc6fc18f899",
         "test/regression/reorg_window/empty_window_entry.test.js": "c9250290ae18e038",
         "test/regression/reorg_window/undo_window_hole.test.js": "a15893e363b9a837",
@@ -2968,16 +3332,17 @@
         "test/security/address_validation.test.js": "ff81b920df893092",
         "test/security/concurrency_gate.test.js": "6a4329e648fc5233",
         "test/security/concurrency_gate.test/01_resolve_limit.test.js": "e007097d8e3cb09d",
-        "test/security/concurrency_gate.test/02_api_js_wiring.test.js": "85bdb6a9ee16c255",
+        "test/security/concurrency_gate.test/02_api_js_wiring.test.js": "4cd12171d1d62653",
         "test/security/concurrency_gate.test/03_track_work.test.js": "9a10cf7f0c8aa550",
         "test/security/concurrency_gate.test/04_batch_fanout.test.js": "c265a140e5dcc08b",
+        "test/security/concurrency_gate.test/05_body_byte_gate_limits.test.js": "bcc1d0e12c681c57",
         "test/security/key_pattern_injection.test.js": "b8eaeb572ca2d56b",
         "test/security/rest_route_surface.test.js": "2d6f98a6e5b1ebd4",
         "test/smoke/smoke.test.js": "2a3838895c768a31",
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
         "test/unit/address_type_ltc_p2sh_v2.test.js": "06dbe13605b0acf6",
-        "test/unit/api.test.js": "0212006cb7b8151c",
+        "test/unit/api.test.js": "811317cef4828c58",
         "test/unit/api.test/01_post_json_rpc.test.js": "4667f0ce38150d86",
         "test/unit/api.test/02_admin_method_auth.test.js": "428d3fa432a9e2fc",
         "test/unit/api.test/03_json_rpc_batch_cap.test.js": "413cd82594213924",
@@ -2987,50 +3352,61 @@
         "test/unit/api.test/07_malformed_address_client_error.test.js": "f82e69f3f90de18c",
         "test/unit/api.test/07_parser_error_json.test.js": "136c03972a97db59",
         "test/unit/api.test/08_address_too_large_json_rpc_code.test.js": "56f5b8d8a1272956",
-        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "3c5b4639919c080a",
+        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "c09575f39c64e77f",
+        "test/unit/api.test/09_batch_entry_shape.test.js": "e4cdb305657946cf",
+        "test/unit/api.test/09_body_byte_budget_floor.test.js": "29720600ec212cb1",
+        "test/unit/api.test/10_is_quiescent_bounded_probe.test.js": "2cc83bb70bf112d6",
         "test/unit/apply_bufferutils_patch.test.js": "d002ffc05ec60ec9",
         "test/unit/auxpow_codec.test.js": "8cb7d9867d28a1ea",
-        "test/unit/auxpow_reassembly.test.js": "440a112a9eb2aa93",
+        "test/unit/auxpow_reassembly.test.js": "9b81d4a6e28d0d60",
         "test/unit/bigint_bufferutils_boot.test.js": "885441395975e417",
         "test/unit/bin_tools/pin_identity.test.js": "d795d5434270de33",
-        "test/unit/block_decoder_twin_parity.test.js": "9f6316c5fe7f28c2",
+        "test/unit/block_decoder_twin_parity.test.js": "7536294d712a8327",
         "test/unit/blockchain_connector.test.js": "64f8031f46b9d027",
         "test/unit/blockchain_connector.test/01_get_block_without_aux_pow.test.js": "034cc446256d290e",
         "test/unit/blockchain_connector.test/02_get_raw_mempool.test.js": "c9bf8c6e102d04fd",
         "test/unit/blockchain_connector.test/03_get_raw_transaction.test.js": "e0a224e0f02ad913",
         "test/unit/blockchain_connector.test/04_get_raw_transactions.test.js": "f5549960e534da36",
-        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "7eaadb9fe3b4bede",
+        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "8ec856010daff65c",
         "test/unit/blockchain_connector.test/06_get_raw_transaction_tx_no_longer_present.test.js": "467be5385c38946f",
         "test/unit/blockchain_connector.test/07_endpoint_failover.test.js": "4766267d8f3fd267",
         "test/unit/blockchain_connector.test/07_get_block_error_branch.test.js": "cbe9f1df5b3d35d6",
         "test/unit/blockchain_connector.test/08_post_with_retry.test.js": "528ecfd3b5f6b675",
-        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "ee9f5820db4f0b76",
+        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "e00c25c49cc6b5cd",
         "test/unit/blockchain_connector.test/10_rpc_credential_log_sanitization.test.js": "72c9c5f2d2749796",
-        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "4ba92d9414ccb57c",
+        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "1fc136827a55ac19",
+        "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
+        "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
         "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
-        "test/unit/bootstrap_restore/staged_restore.test.js": "b387e72b35d1dc11",
+        "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
+        "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
+        "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
+        "test/unit/bootstrap_restore/staged_restore.test.js": "0968a9b8f5229b85",
         "test/unit/bootstrap_signing_key_parity.test.js": "0f932685ab1ce995",
         "test/unit/boundary.test.js": "eb8fcdf53ea1f549",
         "test/unit/boundary.test/01_prefix_scan_isolation.test.js": "6029e040d21fcb7a",
         "test/unit/boundary.test/02_block_height_hash_storage.test.js": "408da0a5badfe9e3",
         "test/unit/boundary.test/03_output_hint_and_removal.test.js": "fdf63407251e73df",
         "test/unit/boundary.test/04_stored_blocks_tracking.test.js": "25651a435d61d7e7",
+        "test/unit/bridge_gateways.test.js": "e1228aed1b42dd94",
         "test/unit/bufferutils.test.js": "1398eb033337420a",
         "test/unit/bufferutils.test/01_bufferutils_local_patched_copy.test.js": "40e74a6d1e5f0747",
-        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "c942a9324c8223f9",
+        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "7bbd140ace67dd6f",
+        "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
+        "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
         "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
-        "test/unit/bulk_sync_stop_drain.test.js": "3c36729ccf826323",
+        "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
         "test/unit/bulk_sync_verify_defaults.test.js": "7c026e13fc369ff6",
         "test/unit/classiclevel_behavior.test.js": "0d9b037a95a3559c",
         "test/unit/coinbase_maturity.test.js": "d50d11ad3b1a8643",
-        "test/unit/coins_conformance.test.js": "63016c2f7cde007d",
+        "test/unit/coins_conformance.test.js": "25081038753497bc",
         "test/unit/config.test/01_leveldb_file_limits.test.js": "317fc6dd9d81cc56",
         "test/unit/config.test/02_bounded_caps.test.js": "7f51cdc6b00d0861",
-        "test/unit/consensus_pin_boot.test.js": "d4bae1918e06fc3f",
+        "test/unit/consensus_pin_boot.test.js": "1c20408ee24e32d6",
         "test/unit/cors_origin.test.js": "3e0a40d1f664d104",
         "test/unit/coverage_thresholds_sync.test.js": "fc3fcb853795d961",
         "test/unit/crash_handlers.test.js": "db91c94e6f61d81a",
@@ -3038,13 +3414,14 @@
         "test/unit/directory_layout_contract.test.js": "ec0fff9ceb8583eb",
         "test/unit/env_example_default_drift.test.js": "626387c4bdba0bfd",
         "test/unit/env_int.test.js": "dda742104ff960ff",
+        "test/unit/exit_flush/exit_flush.test.js": "c3d9c7ec1d800ad3",
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
-        "test/unit/key_schema_invariant.test.js": "ae60d05dbb324836",
-        "test/unit/last_block_pointer_repair_durability.test.js": "ca0e61c885024a27",
+        "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
+        "test/unit/last_block_pointer_repair_durability.test.js": "a551bc3b870d3fcd",
         "test/unit/level_up_db.test.js": "d66d018ed3ad0dd2",
         "test/unit/level_up_db.test/01_output_operations_o_prefix.test.js": "6bdc5e9527e6232b",
         "test/unit/level_up_db.test/02_output_hint_operations_h_prefix.test.js": "c25cb44d4a6505cf",
@@ -3067,7 +3444,7 @@
         "test/unit/level_up_db_more.test/06_get_values_from_key_pattern_error_re_throw.test.js": "42efd6428188a839",
         "test/unit/level_up_db_more.test/07_exported_error_classes.test.js": "a631a523dec18cdc",
         "test/unit/level_up_db_more.test/08_pagination_cursor_edge_cases.test.js": "6b05d135acb57506",
-        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "8e4a312735bd0283",
+        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "bbd16f05ddb2b1be",
         "test/unit/level_up_db_more.test/10_delete_outputs_by_hints.test.js": "61807a73489f390d",
         "test/unit/level_up_db_more.test/11_remove_transaction_if_exists.test.js": "d0c934cd16b1bc6a",
         "test/unit/level_up_db_more.test/12_get_last_block_comparison_branches.test.js": "b78e2de7b2f758ba",
@@ -3081,48 +3458,62 @@
         "test/unit/level_up_db_more.test/20_hex_string_key_builder_length_guards_uuid_d59a4d11.test.js": "e3a7b9dda6245b6c",
         "test/unit/lint_ratchet.test.js": "e85bd9503f345810",
         "test/unit/memory_budget.test.js": "75b9d5967e5ac217",
-        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "ba6f2cb514c845e5",
+        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "cb892c14c4d52801",
         "test/unit/mempool_replacement_reorg_invariants.test/02_discards_a_failed_replacement_batch_and_converges_on_retry.test.js": "cec287d87f07b201",
         "test/unit/mempool_replacement_reorg_invariants.test/03_rewinds_a_block_that_creates_and_spends_an_output_to_the_exa.test.js": "4a70127276db0f5a",
         "test/unit/mempool_replacement_reorg_invariants.test/04_spends_the_exact_full_txid_outpoint_when_two_transactions_sh.test.js": "10fcfbe89e8dd3ad",
         "test/unit/mempool_transaction_scope.test.js": "d35adb5bc8b6b3b8",
+        "test/unit/native_history/history_admission.test.js": "5fc70fc7cdc0d12e",
+        "test/unit/native_history/history_aged_prune_race.test.js": "47c85cd8b873d006",
+        "test/unit/native_history/history_backfill.test.js": "ff276c5a03ba9c1f",
+        "test/unit/native_history/history_ingest.test.js": "6a6d4add48aaaf17",
+        "test/unit/native_history/history_read_count.test.js": "25f8bf79c89b6e2d",
+        "test/unit/native_history/history_route.test.js": "f5625a5f9f823327",
         "test/unit/no_key_boot_warning.test.js": "f4e6bcaae0605057",
         "test/unit/node_catch_up_wait.test.js": "7a66b0c6bbe9113f",
         "test/unit/node_catching_up_status.test.js": "7dddb3b4d413084b",
         "test/unit/node_reachability_status.test.js": "7b7d1060c42ada9c",
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
+        "test/unit/observability_log_shipper_rework.test.js": "052b5820aeec09d8",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
         "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
-        "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
-        "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
+        "test/unit/rate_limit_trust_proxy.test.js": "e59b04f9cede2619",
+        "test/unit/relaunch_drain/relaunch_drain.test.js": "9c4d355a314b9571",
+        "test/unit/reorg_detection_warn_level.test.js": "d9edceaf2a4d1e3f",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
-        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "33a4577291f3b009",
+        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "ade51ec19b0c4de1",
         "test/unit/route_label_cardinality.test.js": "32ad84c6671c15f7",
-        "test/unit/security/configuration/dependency_advisories.test.js": "0f2abe37f99c5a17",
+        "test/unit/security/configuration/dependency_advisories.test.js": "a101b5088adf4782",
+        "test/unit/server/listener_lifetimes.test.js": "5b532b47dba71121",
+        "test/unit/server/rate_limit_bridge_gateway.test.js": "3ce5facd3f0bcc7a",
         "test/unit/server/rate_limit_log.test.js": "7ec0e492e9575308",
         "test/unit/shutdown.test.js": "ea3b600b0c62bafc",
         "test/unit/store/level_up_db/store_errors.test.js": "788ed4a56ee34750",
         "test/unit/store/level_up_db/store_layout.test.js": "dfdd67927b9d5953",
         "test/unit/store_lifecycle.test/01_leveldb_file_limits_wiring.test.js": "7552abc5a1c6538e",
         "test/unit/sync_loop/catch_up_wait.test.js": "cc102ff1df2238df",
+        "test/unit/sync_loop/drain_during_boot.test.js": "ad0572770d1bc28a",
         "test/unit/sync_loop/fetch_faults.test.js": "d5ccaab63b054737",
         "test/unit/sync_loop/forward_sync.test.js": "dec5adf2290da7ab",
+        "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
-        "test/unit/sync_loop/reorgs.test.js": "6912b93109063c7c",
+        "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
-        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "a2c86d8bd9140efa",
+        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
         "test/unit/sync_loop/tip_recovery.test.js": "dc95461adc25374b",
         "test/unit/sync_loop/txid_prefix_collision.test.js": "cbc5d4971393ff7b",
+        "test/unit/sync_loop/undo_watermark_discard.test.js": "6f91990a1a09c335",
+        "test/unit/sync_loop/undo_watermark_discard_sites.test.js": "37c78413d8982fc8",
         "test/unit/tip_below_refusal_latch_reset.test.js": "7e9ccce277a982a9",
         "test/unit/tip_below_transient_settle.test.js": "eb803dffb9c6f154",
-        "test/unit/tx_block_index.test.js": "5f28ec940fa19da4",
+        "test/unit/tx_block_index.test.js": "06449b1c4d86a7ef",
         "test/unit/txindex_probe.test.js": "dcb53d3b34c6aec9",
-        "test/unit/undo_blocks.test.js": "a45db6419dc56fd4",
+        "test/unit/undo_blocks.test.js": "9b908edf8378f611",
         "test/unit/unrecoverable_reorg_halt.test.js": "bc1b0c55164cf637",
         "test/unit/util.test.js": "2f254003b23cc27c",
-        "test/unit/utxo_tracker_metrics.test.js": "d7282f1fa10623a4",
+        "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
         "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
@@ -3134,7 +3525,7 @@
         "test/unit/xchain_utxo_tracker.test/02_get_utxos_address.test.js": "f49809cba4d12790",
         "test/unit/xchain_utxo_tracker.test/03_get_first_seen.test.js": "5965fc45a9a982e6",
         "test/unit/xchain_utxo_tracker.test/04_last_blocks_management.test.js": "55f1ff3f9ca37e25",
-        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "d677fbde2ba7d9a2",
+        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "4862c85029a80383",
         "test/unit/xchain_utxo_tracker_more.test.js": "06a94834aca5941f",
         "test/unit/xchain_utxo_tracker_more.test/01_undo_blocks_per_network_resolution.test.js": "bba383e360639ee9",
         "test/unit/xchain_utxo_tracker_more.test/02_get_address_type.test.js": "de11718b451f0093",
@@ -3151,7 +3542,8 @@
         "test/unit/xchain_utxo_tracker_more.test/13_verify_reorg_height_mismatch_db_recovery_branch.test.js": "fd518a64ba27b1bf",
         "test/unit/xchain_utxo_tracker_more.test/14_stop_parsing_mempool_interval_cleanup.test.js": "3cb397be3365aeb9",
         "test/unit/xchain_utxo_tracker_more.test/15_is_synced.test.js": "9ff539eb525d73c4",
-        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "5ffe158c6ebc0461"
+        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "c8cb2d8267d6dc04",
+        "test/unit/xchain_utxo_tracker_more.test/17_unspendable_outputs.test.js": "75eb7fa7d83f651e"
       }
     },
     "test:boundary": {
@@ -3318,19 +3710,25 @@
       "skipped": "not a mocha command (runs node)"
     },
     "test:regression": {
-      "fileCount": 51,
-      "titleCount": 307,
+      "fileCount": 59,
+      "titleCount": 340,
       "files": {
         "test/regression/api/body_parse_after_limiter_and_gates.test.js": "62ac1aa8d8378ad8",
         "test/regression/api/jsonrpc_null_params.test.js": "d1076645d71ee626",
         "test/regression/api/sync_status_hung_node_bounded.test.js": "c2a407b551e5246d",
         "test/regression/api/utxos_after_without_limit_rejected.test.js": "d7c12fcea7bd3a40",
+        "test/regression/bootstrap/bootstrap_failed_snapshot_progress_terminal.test.js": "557c135f1ecdc23f",
         "test/regression/bootstrap/bootstrap_invalid_size_keeps_task.test.js": "dbfd454d56a43e97",
+        "test/regression/bootstrap/bootstrap_late_upstream_failure.test.js": "ac7c47e31ffd5a09",
         "test/regression/bootstrap/bootstrap_snapshot_digest_flush.test.js": "bf3e0358e24c0283",
         "test/regression/bootstrap/delete_dir_error_keeps_cause.test.js": "1f86d54db8b00440",
+        "test/regression/bootstrap/legacy_converter_refusal.test.js": "cc17839fa98b1ee2",
         "test/regression/bootstrap/query_freshness_and_bootstrap_recovery.test.js": "19f376a5e1bba84a",
+        "test/regression/bootstrap/restore_late_upstream_failure.test.js": "98432f732a3d955e",
         "test/regression/bulk_sync/bulk_sync_chain_continuity.test.js": "f35f0cb26aee6fa7",
         "test/regression/bulk_sync/bulk_sync_coinbase.test.js": "3e96917faee6b823",
+        "test/regression/bulk_sync/bulk_sync_concat_reuse.test.js": "db949dd71ab94910",
+        "test/regression/bulk_sync/bulk_sync_external_sort_4gib.test.js": "2d1f7b616ca853d7",
         "test/regression/bulk_sync/bulk_sync_layout_parity.test.js": "d27f7dc5c1187638",
         "test/regression/bulk_sync/bulk_sync_merkle.test.js": "33468fe39c1a3b71",
         "test/regression/bulk_sync/bulk_sync_nonempty_db_refusal.test.js": "87f55ec6c1e89a43",
@@ -3338,12 +3736,13 @@
         "test/regression/bulk_sync/bulk_sync_remove_spent_parity.test.js": "0639ce21d1a8ecbb",
         "test/regression/bulk_sync/bulk_sync_resume_manifest.test.js": "3b78e1c0d9710e5e",
         "test/regression/bulk_sync/bulk_sync_spend_rule_parity.test.js": "dc077a9c5a3853ae",
-        "test/regression/bulk_sync/bulk_sync_tx_index_parity.test.js": "8be2a067defe36c9",
+        "test/regression/bulk_sync/bulk_sync_tx_index_parity.test.js": "99fce1848130c28a",
         "test/regression/bulk_sync/bulk_sync_txid_parity.test.js": "f9219daad6235f68",
         "test/regression/bulk_sync/bulk_sync_txid_prefix_collision.test.js": "be933f10e062907a",
         "test/regression/bulk_sync/bulk_sync_w_index.test.js": "693374d467e430be",
         "test/regression/bulk_sync/bulk_sync_z_index_window.test.js": "db3ca2c81fcddc14",
         "test/regression/chain/coinbase_maturity.test.js": "343ad34ecbf9187c",
+        "test/regression/chain/coinbase_maturity.test/01_balance_info.test.js": "2d16b08032e37e59",
         "test/regression/chain/connector_cred_scrub_and_batch_cardinality.test.js": "5459bd15f720b5b0",
         "test/regression/chain/get_block_hash_validation.test.js": "1dd4ffd25d37e3cf",
         "test/regression/chain/midbatch_reorg_and_fetch_desync.test.js": "201b1ce8f230c3cd",
@@ -3351,6 +3750,7 @@
         "test/regression/chain/reorg_restart_undo_budget.test/01_boot_signal.test.js": "e7dfd3ced99c1b53",
         "test/regression/chain/reorg_undo_window_per_chain.test.js": "8075b828b9048d78",
         "test/regression/chain/spend_hint_buffer_mutation.test.js": "c46a9e53a119cebb",
+        "test/regression/reorg_window/discard_undo_watermark.test.js": "324e533c150f05c0",
         "test/regression/reorg_window/empty_window_above_tip.test.js": "77e16bc6fc18f899",
         "test/regression/reorg_window/empty_window_entry.test.js": "c9250290ae18e038",
         "test/regression/reorg_window/undo_window_hole.test.js": "a15893e363b9a837",
@@ -3375,15 +3775,16 @@
       }
     },
     "test:security": {
-      "fileCount": 8,
-      "titleCount": 89,
+      "fileCount": 9,
+      "titleCount": 94,
       "files": {
         "test/security/address_validation.test.js": "ff81b920df893092",
         "test/security/concurrency_gate.test.js": "6a4329e648fc5233",
         "test/security/concurrency_gate.test/01_resolve_limit.test.js": "e007097d8e3cb09d",
-        "test/security/concurrency_gate.test/02_api_js_wiring.test.js": "85bdb6a9ee16c255",
+        "test/security/concurrency_gate.test/02_api_js_wiring.test.js": "4cd12171d1d62653",
         "test/security/concurrency_gate.test/03_track_work.test.js": "9a10cf7f0c8aa550",
         "test/security/concurrency_gate.test/04_batch_fanout.test.js": "c265a140e5dcc08b",
+        "test/security/concurrency_gate.test/05_body_byte_gate_limits.test.js": "bcc1d0e12c681c57",
         "test/security/key_pattern_injection.test.js": "b8eaeb572ca2d56b",
         "test/security/rest_route_surface.test.js": "2d6f98a6e5b1ebd4"
       }
@@ -3396,13 +3797,13 @@
       }
     },
     "test:unit:ondisk": {
-      "fileCount": 178,
-      "titleCount": 1404,
+      "fileCount": 205,
+      "titleCount": 1623,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
         "test/unit/address_type_ltc_p2sh_v2.test.js": "06dbe13605b0acf6",
-        "test/unit/api.test.js": "0212006cb7b8151c",
+        "test/unit/api.test.js": "811317cef4828c58",
         "test/unit/api.test/01_post_json_rpc.test.js": "4667f0ce38150d86",
         "test/unit/api.test/02_admin_method_auth.test.js": "428d3fa432a9e2fc",
         "test/unit/api.test/03_json_rpc_batch_cap.test.js": "413cd82594213924",
@@ -3412,50 +3813,61 @@
         "test/unit/api.test/07_malformed_address_client_error.test.js": "f82e69f3f90de18c",
         "test/unit/api.test/07_parser_error_json.test.js": "136c03972a97db59",
         "test/unit/api.test/08_address_too_large_json_rpc_code.test.js": "56f5b8d8a1272956",
-        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "3c5b4639919c080a",
+        "test/unit/api.test/08_stalled_body_gate_slots.test.js": "c09575f39c64e77f",
+        "test/unit/api.test/09_batch_entry_shape.test.js": "e4cdb305657946cf",
+        "test/unit/api.test/09_body_byte_budget_floor.test.js": "29720600ec212cb1",
+        "test/unit/api.test/10_is_quiescent_bounded_probe.test.js": "2cc83bb70bf112d6",
         "test/unit/apply_bufferutils_patch.test.js": "d002ffc05ec60ec9",
         "test/unit/auxpow_codec.test.js": "8cb7d9867d28a1ea",
-        "test/unit/auxpow_reassembly.test.js": "440a112a9eb2aa93",
+        "test/unit/auxpow_reassembly.test.js": "9b81d4a6e28d0d60",
         "test/unit/bigint_bufferutils_boot.test.js": "885441395975e417",
         "test/unit/bin_tools/pin_identity.test.js": "d795d5434270de33",
-        "test/unit/block_decoder_twin_parity.test.js": "9f6316c5fe7f28c2",
+        "test/unit/block_decoder_twin_parity.test.js": "7536294d712a8327",
         "test/unit/blockchain_connector.test.js": "64f8031f46b9d027",
         "test/unit/blockchain_connector.test/01_get_block_without_aux_pow.test.js": "034cc446256d290e",
         "test/unit/blockchain_connector.test/02_get_raw_mempool.test.js": "c9bf8c6e102d04fd",
         "test/unit/blockchain_connector.test/03_get_raw_transaction.test.js": "e0a224e0f02ad913",
         "test/unit/blockchain_connector.test/04_get_raw_transactions.test.js": "f5549960e534da36",
-        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "7eaadb9fe3b4bede",
+        "test/unit/blockchain_connector.test/05_get_blocks_batch.test.js": "8ec856010daff65c",
         "test/unit/blockchain_connector.test/06_get_raw_transaction_tx_no_longer_present.test.js": "467be5385c38946f",
         "test/unit/blockchain_connector.test/07_endpoint_failover.test.js": "4766267d8f3fd267",
         "test/unit/blockchain_connector.test/07_get_block_error_branch.test.js": "cbe9f1df5b3d35d6",
         "test/unit/blockchain_connector.test/08_post_with_retry.test.js": "528ecfd3b5f6b675",
-        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "ee9f5820db4f0b76",
+        "test/unit/blockchain_connector.test/09_get_blocks_batch_without_aux_pow.test.js": "e00c25c49cc6b5cd",
         "test/unit/blockchain_connector.test/10_rpc_credential_log_sanitization.test.js": "72c9c5f2d2749796",
-        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "4ba92d9414ccb57c",
+        "test/unit/blockchain_connector.test/11_get_raw_transaction_fault_classification.test.js": "1fc136827a55ac19",
+        "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
+        "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
         "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
-        "test/unit/bootstrap_restore/staged_restore.test.js": "b387e72b35d1dc11",
+        "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
+        "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
+        "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
+        "test/unit/bootstrap_restore/staged_restore.test.js": "0968a9b8f5229b85",
         "test/unit/bootstrap_signing_key_parity.test.js": "0f932685ab1ce995",
         "test/unit/boundary.test.js": "eb8fcdf53ea1f549",
         "test/unit/boundary.test/01_prefix_scan_isolation.test.js": "6029e040d21fcb7a",
         "test/unit/boundary.test/02_block_height_hash_storage.test.js": "408da0a5badfe9e3",
         "test/unit/boundary.test/03_output_hint_and_removal.test.js": "fdf63407251e73df",
         "test/unit/boundary.test/04_stored_blocks_tracking.test.js": "25651a435d61d7e7",
+        "test/unit/bridge_gateways.test.js": "e1228aed1b42dd94",
         "test/unit/bufferutils.test.js": "1398eb033337420a",
         "test/unit/bufferutils.test/01_bufferutils_local_patched_copy.test.js": "40e74a6d1e5f0747",
-        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "c942a9324c8223f9",
+        "test/unit/bufferutils.test/02_bufferutils_twin_parity.test.js": "7bbd140ace67dd6f",
+        "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
+        "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
         "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
-        "test/unit/bulk_sync_stop_drain.test.js": "3c36729ccf826323",
+        "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
         "test/unit/bulk_sync_verify_defaults.test.js": "7c026e13fc369ff6",
         "test/unit/classiclevel_behavior.test.js": "0d9b037a95a3559c",
         "test/unit/coinbase_maturity.test.js": "d50d11ad3b1a8643",
-        "test/unit/coins_conformance.test.js": "63016c2f7cde007d",
+        "test/unit/coins_conformance.test.js": "25081038753497bc",
         "test/unit/config.test/01_leveldb_file_limits.test.js": "317fc6dd9d81cc56",
         "test/unit/config.test/02_bounded_caps.test.js": "7f51cdc6b00d0861",
-        "test/unit/consensus_pin_boot.test.js": "d4bae1918e06fc3f",
+        "test/unit/consensus_pin_boot.test.js": "1c20408ee24e32d6",
         "test/unit/cors_origin.test.js": "3e0a40d1f664d104",
         "test/unit/coverage_thresholds_sync.test.js": "fc3fcb853795d961",
         "test/unit/crash_handlers.test.js": "db91c94e6f61d81a",
@@ -3463,13 +3875,14 @@
         "test/unit/directory_layout_contract.test.js": "ec0fff9ceb8583eb",
         "test/unit/env_example_default_drift.test.js": "626387c4bdba0bfd",
         "test/unit/env_int.test.js": "dda742104ff960ff",
+        "test/unit/exit_flush/exit_flush.test.js": "c3d9c7ec1d800ad3",
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
-        "test/unit/key_schema_invariant.test.js": "ae60d05dbb324836",
-        "test/unit/last_block_pointer_repair_durability.test.js": "ca0e61c885024a27",
+        "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
+        "test/unit/last_block_pointer_repair_durability.test.js": "a551bc3b870d3fcd",
         "test/unit/level_up_db.test.js": "d66d018ed3ad0dd2",
         "test/unit/level_up_db.test/01_output_operations_o_prefix.test.js": "6bdc5e9527e6232b",
         "test/unit/level_up_db.test/02_output_hint_operations_h_prefix.test.js": "c25cb44d4a6505cf",
@@ -3492,7 +3905,7 @@
         "test/unit/level_up_db_more.test/06_get_values_from_key_pattern_error_re_throw.test.js": "42efd6428188a839",
         "test/unit/level_up_db_more.test/07_exported_error_classes.test.js": "a631a523dec18cdc",
         "test/unit/level_up_db_more.test/08_pagination_cursor_edge_cases.test.js": "6b05d135acb57506",
-        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "8e4a312735bd0283",
+        "test/unit/level_up_db_more.test/09_delete_inputs_by_hints.test.js": "bbd16f05ddb2b1be",
         "test/unit/level_up_db_more.test/10_delete_outputs_by_hints.test.js": "61807a73489f390d",
         "test/unit/level_up_db_more.test/11_remove_transaction_if_exists.test.js": "d0c934cd16b1bc6a",
         "test/unit/level_up_db_more.test/12_get_last_block_comparison_branches.test.js": "b78e2de7b2f758ba",
@@ -3506,48 +3919,62 @@
         "test/unit/level_up_db_more.test/20_hex_string_key_builder_length_guards_uuid_d59a4d11.test.js": "e3a7b9dda6245b6c",
         "test/unit/lint_ratchet.test.js": "e85bd9503f345810",
         "test/unit/memory_budget.test.js": "75b9d5967e5ac217",
-        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "ba6f2cb514c845e5",
+        "test/unit/mempool_replacement_reorg_invariants.test/01_preserves_the_modeled_utxo_set_through_add_replace_confirm_c.test.js": "cb892c14c4d52801",
         "test/unit/mempool_replacement_reorg_invariants.test/02_discards_a_failed_replacement_batch_and_converges_on_retry.test.js": "cec287d87f07b201",
         "test/unit/mempool_replacement_reorg_invariants.test/03_rewinds_a_block_that_creates_and_spends_an_output_to_the_exa.test.js": "4a70127276db0f5a",
         "test/unit/mempool_replacement_reorg_invariants.test/04_spends_the_exact_full_txid_outpoint_when_two_transactions_sh.test.js": "10fcfbe89e8dd3ad",
         "test/unit/mempool_transaction_scope.test.js": "d35adb5bc8b6b3b8",
+        "test/unit/native_history/history_admission.test.js": "5fc70fc7cdc0d12e",
+        "test/unit/native_history/history_aged_prune_race.test.js": "47c85cd8b873d006",
+        "test/unit/native_history/history_backfill.test.js": "ff276c5a03ba9c1f",
+        "test/unit/native_history/history_ingest.test.js": "6a6d4add48aaaf17",
+        "test/unit/native_history/history_read_count.test.js": "25f8bf79c89b6e2d",
+        "test/unit/native_history/history_route.test.js": "f5625a5f9f823327",
         "test/unit/no_key_boot_warning.test.js": "f4e6bcaae0605057",
         "test/unit/node_catch_up_wait.test.js": "7a66b0c6bbe9113f",
         "test/unit/node_catching_up_status.test.js": "7dddb3b4d413084b",
         "test/unit/node_reachability_status.test.js": "7b7d1060c42ada9c",
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
+        "test/unit/observability_log_shipper_rework.test.js": "052b5820aeec09d8",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
         "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
-        "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
-        "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
+        "test/unit/rate_limit_trust_proxy.test.js": "e59b04f9cede2619",
+        "test/unit/relaunch_drain/relaunch_drain.test.js": "9c4d355a314b9571",
+        "test/unit/reorg_detection_warn_level.test.js": "d9edceaf2a4d1e3f",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
-        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "33a4577291f3b009",
+        "test/unit/roll_back_to_node_tip_stale_cursor.test.js": "ade51ec19b0c4de1",
         "test/unit/route_label_cardinality.test.js": "32ad84c6671c15f7",
-        "test/unit/security/configuration/dependency_advisories.test.js": "0f2abe37f99c5a17",
+        "test/unit/security/configuration/dependency_advisories.test.js": "a101b5088adf4782",
+        "test/unit/server/listener_lifetimes.test.js": "5b532b47dba71121",
+        "test/unit/server/rate_limit_bridge_gateway.test.js": "3ce5facd3f0bcc7a",
         "test/unit/server/rate_limit_log.test.js": "7ec0e492e9575308",
         "test/unit/shutdown.test.js": "ea3b600b0c62bafc",
         "test/unit/store/level_up_db/store_errors.test.js": "788ed4a56ee34750",
         "test/unit/store/level_up_db/store_layout.test.js": "dfdd67927b9d5953",
         "test/unit/store_lifecycle.test/01_leveldb_file_limits_wiring.test.js": "7552abc5a1c6538e",
         "test/unit/sync_loop/catch_up_wait.test.js": "cc102ff1df2238df",
+        "test/unit/sync_loop/drain_during_boot.test.js": "ad0572770d1bc28a",
         "test/unit/sync_loop/fetch_faults.test.js": "d5ccaab63b054737",
         "test/unit/sync_loop/forward_sync.test.js": "dec5adf2290da7ab",
+        "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
-        "test/unit/sync_loop/reorgs.test.js": "6912b93109063c7c",
+        "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
-        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "a2c86d8bd9140efa",
+        "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
         "test/unit/sync_loop/tip_recovery.test.js": "dc95461adc25374b",
         "test/unit/sync_loop/txid_prefix_collision.test.js": "cbc5d4971393ff7b",
+        "test/unit/sync_loop/undo_watermark_discard.test.js": "6f91990a1a09c335",
+        "test/unit/sync_loop/undo_watermark_discard_sites.test.js": "37c78413d8982fc8",
         "test/unit/tip_below_refusal_latch_reset.test.js": "7e9ccce277a982a9",
         "test/unit/tip_below_transient_settle.test.js": "eb803dffb9c6f154",
-        "test/unit/tx_block_index.test.js": "5f28ec940fa19da4",
+        "test/unit/tx_block_index.test.js": "06449b1c4d86a7ef",
         "test/unit/txindex_probe.test.js": "dcb53d3b34c6aec9",
-        "test/unit/undo_blocks.test.js": "a45db6419dc56fd4",
+        "test/unit/undo_blocks.test.js": "9b908edf8378f611",
         "test/unit/unrecoverable_reorg_halt.test.js": "bc1b0c55164cf637",
         "test/unit/util.test.js": "2f254003b23cc27c",
-        "test/unit/utxo_tracker_metrics.test.js": "d7282f1fa10623a4",
+        "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
         "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
@@ -3559,7 +3986,7 @@
         "test/unit/xchain_utxo_tracker.test/02_get_utxos_address.test.js": "f49809cba4d12790",
         "test/unit/xchain_utxo_tracker.test/03_get_first_seen.test.js": "5965fc45a9a982e6",
         "test/unit/xchain_utxo_tracker.test/04_last_blocks_management.test.js": "55f1ff3f9ca37e25",
-        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "d677fbde2ba7d9a2",
+        "test/unit/xchain_utxo_tracker.test/05_stop_parsing.test.js": "4862c85029a80383",
         "test/unit/xchain_utxo_tracker_more.test.js": "06a94834aca5941f",
         "test/unit/xchain_utxo_tracker_more.test/01_undo_blocks_per_network_resolution.test.js": "bba383e360639ee9",
         "test/unit/xchain_utxo_tracker_more.test/02_get_address_type.test.js": "de11718b451f0093",
@@ -3576,7 +4003,8 @@
         "test/unit/xchain_utxo_tracker_more.test/13_verify_reorg_height_mismatch_db_recovery_branch.test.js": "fd518a64ba27b1bf",
         "test/unit/xchain_utxo_tracker_more.test/14_stop_parsing_mempool_interval_cleanup.test.js": "3cb397be3365aeb9",
         "test/unit/xchain_utxo_tracker_more.test/15_is_synced.test.js": "9ff539eb525d73c4",
-        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "5ffe158c6ebc0461"
+        "test/unit/xchain_utxo_tracker_more.test/16_constructor_defaults.test.js": "c8cb2d8267d6dc04",
+        "test/unit/xchain_utxo_tracker_more.test/17_unspendable_outputs.test.js": "75eb7fa7d83f651e"
       }
     }
   }
