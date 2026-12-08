@@ -33,6 +33,7 @@
 
 const fs   = require('fs')
 const path = require('path')
+const { copyBytes, nativeCopy } = require('./buffer_copy.js')
 
 function noop() {}
 
@@ -106,7 +107,9 @@ class MinHeap {
  * @param {string}  opts.tmpDir           directory for intermediate run files (required)
  * @param {boolean} opts.preserveHeader   copy input header to output (default false)
  * @param {boolean} opts.keepRuns         skip deleting run files (default false)
- * @param {Function} opts.onProgress      optional callback({phase, ...}) for logging
+ * @param {Function} opts.onProgress      optional callback({phase, ...}) for logging; phases
+ *                                        arrive in order start, run (one per run), sort-done,
+ *                                        merge-start, merge-done, done
  *
  * @returns {Promise<{runsCreated:number, recordsSorted:number, bytesOut:number}>}
  */
@@ -128,6 +131,7 @@ async function externalSort(opts) {
 
     // Phase 1: create sorted runs
     const runPaths = createSortedRuns(o, plan)
+    onProgress({ phase: 'sort-done', runs: runPaths.length, totalRecords })
 
     // Phase 2: k-way merge
 
@@ -146,6 +150,7 @@ async function externalSort(opts) {
     } finally {
         fs.closeSync(fdOut)
     }
+    onProgress({ phase: 'merge-done', runs: runPaths.length, totalRecords, bytesOut })
 
     if (!keepRuns) {
         for (const p of runPaths) { try { fs.unlinkSync(p) } catch (_) {} }
@@ -260,7 +265,8 @@ function readChunk(fdIn, bigBuf, wantBytes, position) {
     let readSoFar = 0
     while (readSoFar < wantBytes) {
         const reqLen = Math.min(wantBytes - readSoFar, SAFE_READ_CHUNK)
-        const n = fs.readSync(fdIn, bigBuf, readSoFar, reqLen, position + readSoFar)
+        // Read into a view so the offset into bigBuf never crosses the binding above 4 GiB.
+        const n = fs.readSync(fdIn, bigBuf.subarray(readSoFar, readSoFar + reqLen), 0, reqLen, position + readSoFar)
         if (n === 0) throw new Error(`short read at position ${position + readSoFar}`)
         readSoFar += n
     }
@@ -289,7 +295,8 @@ function writeRun(runPath, bigBuf, indices, wantRecords, recordSize) {
         let flushLen   = 0
         for (let i = 0; i < wantRecords; i++) {
             const srcOff = indices[i] * recordSize
-            bigBuf.copy(flushBuf, flushLen * recordSize, srcOff, srcOff + recordSize)
+            // srcOff passes 4 GiB once a run holds more than 4 GiB (2^26 records over 64 B).
+            copyBytes(bigBuf, flushBuf, flushLen * recordSize, srcOff, srcOff + recordSize)
             flushLen++
             if (flushLen === flushCap) {
                 fs.writeSync(fdOut, flushBuf, 0, flushLen * recordSize)
@@ -346,7 +353,7 @@ function mergeRuns(fdOut, runPaths, o, totalRecords) {
 
         while (heap.size > 0) {
             const { payload } = heap.pop()
-            payload.record.copy(flushBuf, flushLen * recordSize)
+            nativeCopy(payload.record, flushBuf, flushLen * recordSize)
             flushLen++
             recordsEmitted++
             if (flushLen === flushCap) {

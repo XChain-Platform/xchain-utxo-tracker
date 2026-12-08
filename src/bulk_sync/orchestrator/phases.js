@@ -193,6 +193,16 @@ function sortedReusable(sortedPath, expSize, sourceHeader, log) {
     return check.ok
 }
 
+// Returns an externalSort progress callback that logs only the end of the run
+// phase and the end of the merge, so a long sort shows two lines, not one per run.
+function logSortTransitions(what, log) {
+    return function onProgress(ev) {
+        if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
+            log('MERGE', `  sort ${what}: ${ev.phase} ${JSON.stringify(ev)}`)
+        }
+    }
+}
+
 // Sort outputs by (txid + vout); returns the sorted file's path.
 async function sortOutputs(dirs, allOutputsPath, outputsRecordSize, ramBudgetBytes, log) {
     const sortedOutputsPath = path.join(dirs.merge, 'outputs-sorted.dat')
@@ -210,11 +220,7 @@ async function sortOutputs(dirs, allOutputsPath, outputsRecordSize, ramBudgetByt
             tmpDir:      dirs.sortTmp,
             headerSize:  HEADER_SIZE,
             ramBudgetBytes,
-            onProgress(ev) {
-                if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
-                    log('MERGE', `  sort outputs: ${ev.phase} ${JSON.stringify(ev)}`)
-                }
-            }
+            onProgress: logSortTransitions('outputs', log),
         })
         log('MERGE', `outputs sorted: ${outSortResult.recordsSorted} records`)
         writeSortedManifest(sortedOutputsPath, allOutputsHeader)
@@ -239,11 +245,7 @@ async function sortSpends(dirs, allSpendsPath, ramBudgetBytes, log) {
             tmpDir:      dirs.sortTmp,
             headerSize:  HEADER_SIZE,
             ramBudgetBytes,
-            onProgress(ev) {
-                if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
-                    log('MERGE', `  sort spends: ${ev.phase} ${JSON.stringify(ev)}`)
-                }
-            }
+            onProgress: logSortTransitions('spends', log),
         })
         log('MERGE', `spends sorted: ${spdSortResult.recordsSorted} records`)
         writeSortedManifest(sortedSpendsPath, allSpendsHeader)
@@ -345,4 +347,4 @@ async function phaseLoad(args, dirs, { log }) {
     return result
 }
 
-module.exports = { phaseDump, phaseParse, phaseMerge, phaseLoad }
+module.exports = { phaseDump, phaseParse, phaseMerge, phaseLoad, logSortTransitions }
