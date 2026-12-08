@@ -52,6 +52,10 @@ function parseCompleteMarker(args, verification) {
     }
 }
 
+function parseStaleMarker() {
+    return { version: MARKER_VERSION, phase: 'parse-stale' }
+}
+
 // The merge dir's record of whether its concat files were built from the current
 // parse output. A parse marks it stale before any worker writes, so files from
 // an earlier parse stay unusable even when this run stops before rebuilding.
@@ -117,6 +121,7 @@ module.exports = {
     concatStaleMarker,
     dumpCompleteMarker,
     parseCompleteMarker,
+    parseStaleMarker,
     phaseMarkerPath,
     readPhaseMarker,
     requireResumeMarker,

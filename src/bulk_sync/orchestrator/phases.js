@@ -26,7 +26,7 @@ const { networkToCodes, validateConcatArtifact, parseDatHeader,
         writeSortedManifest, checkSortedManifest } = require('../merger/resume_manifest.js')
 const { OUTPUTS_KEY_SIZE, SPENDS_KEY_SIZE, BULK_SYNC_DIR } = require('./constants.js')
 const { concatFilesWithHeader, readOutputsRecordSize, assertCurrentParseFormat, findFiles } = require('./file_ops.js')
-const { dumpCompleteMarker, parseCompleteMarker, concatCompleteMarker, concatStaleMarker,
+const { dumpCompleteMarker, parseCompleteMarker, parseStaleMarker, concatCompleteMarker, concatStaleMarker,
         readPhaseMarker, writePhaseMarker } = require('./phase_markers.js')
 
 // The orchestrator entry owns the process output (log) and the child spawn
@@ -60,6 +60,7 @@ async function phaseDump(args, dirs, { log, runChild }) {
 async function phaseParse(args, dirs, xdmpFiles, verification, { log, runChild }) {
     const maxWorkers = args.workers || xdmpFiles.length
     log('PARSE', `parsing ${xdmpFiles.length} dumps with up to ${maxWorkers} parallel workers`)
+    writePhaseMarker(dirs.parsed, parseStaleMarker())
     writePhaseMarker(dirs.merge, concatStaleMarker())
 
     // Process in batches of maxWorkers

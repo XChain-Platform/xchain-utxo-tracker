@@ -100,6 +100,46 @@ describe('bulk-sync phase completion markers @unit', function () {
     })
 })
 
+describe('bulk-sync parse marker invalidation @unit', function () {
+    let root
+    beforeEach(function () { root = fs.mkdtempSync(path.join(os.tmpdir(), 'bulk-parse-marker-')) })
+    afterEach(function () { fs.rmSync(root, { recursive: true, force: true }) })
+
+    it('invalidates a stale parse marker before a worker starts writing', async function () {
+        const runArgs = args({ out: root })
+        const dirs = { dumps: path.join(root, 'dumps'), parsed: path.join(root, 'parsed'), merge: path.join(root, 'merge') }
+        const xdmp = path.join(dirs.dumps, 'blocks-0-99.xdmp')
+        writePhaseMarker(dirs.parsed, parseCompleteMarker(runArgs, null))
+
+        await phaseParse(runArgs, dirs, [xdmp], null, {
+            log(){},
+            async runChild() {
+                expect(readPhaseMarker(dirs.parsed, 'parse')).to.equal(null)
+            },
+        })
+    })
+
+    it('leaves no parse completion marker when a worker fails', async function () {
+        const runArgs = args({ out: root })
+        const dirs = { dumps: path.join(root, 'dumps'), parsed: path.join(root, 'parsed'), merge: path.join(root, 'merge') }
+        const xdmp = path.join(dirs.dumps, 'blocks-0-99.xdmp')
+        writePhaseMarker(dirs.parsed, parseCompleteMarker(runArgs, null))
+        let failure
+
+        try {
+            await phaseParse(runArgs, dirs, [xdmp], null, {
+                log(){},
+                async runChild() { throw new Error('interrupted parse') },
+            })
+        } catch (error) {
+            failure = error
+        }
+
+        expect(failure).to.have.property('message', 'interrupted parse')
+        expect(readPhaseMarker(dirs.parsed, 'parse')).to.equal(null)
+    })
+})
+
 describe('bulk-sync dump-free verification resume @unit', function () {
     let root
     beforeEach(function () { root = fs.mkdtempSync(path.join(os.tmpdir(), 'bulk-verify-resume-')) })
