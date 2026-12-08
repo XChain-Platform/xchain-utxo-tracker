@@ -2481,6 +2481,10 @@
       "XChainUtxoTracker (more) updateMempool resets mempoolBusy when deleteAndCompareTxsNotInList throws",
       "XChainUtxoTracker (more) updateMempool returns immediately and logs when mempoolBusy=true"
     ],
+    "ec02ea589a1fcd16": [
+      "rate-limit refusal logger twin parity with xchain-encoder @regression exports exactly the same names",
+      "rate-limit refusal logger twin parity with xchain-encoder @regression keeps refusal lines, responses, and timer behavior aligned"
+    ],
     "ec0fff9ceb8583eb": [
       "directory layout contract has no leftover kebab-case src/bulk-sync directory",
       "directory layout contract keeps env parsing split into src/config/, not a src/config.js monolith",
@@ -2699,8 +2703,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 177,
-      "titleCount": 1402,
+      "fileCount": 178,
+      "titleCount": 1404,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
@@ -2821,6 +2825,7 @@
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
+        "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
         "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
         "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
@@ -2882,8 +2887,8 @@
       }
     },
     "test:all": {
-      "fileCount": 261,
-      "titleCount": 1959,
+      "fileCount": 262,
+      "titleCount": 1961,
       "files": {
         "test/boundary/confirmations.test.js": "1435998dbed674e5",
         "test/boundary/key_range_scan.test.js": "6f265b450aa35233",
@@ -3088,6 +3093,7 @@
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
+        "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
         "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
         "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
@@ -3390,8 +3396,8 @@
       }
     },
     "test:unit:ondisk": {
-      "fileCount": 177,
-      "titleCount": 1402,
+      "fileCount": 178,
+      "titleCount": 1404,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
@@ -3512,6 +3518,7 @@
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
         "test/unit/package_declared_deps.test.js": "c2eefd770d13590e",
         "test/unit/prototype_method_descriptors.test.js": "da99795848d2df7c",
+        "test/unit/rate_limit_log_twin/rate_limit_log_twin_parity.test.js": "ec02ea589a1fcd16",
         "test/unit/rate_limit_trust_proxy.test.js": "1a217970c59955b6",
         "test/unit/reorg_detection_warn_level.test.js": "ec8c2cec6934e63c",
         "test/unit/restore_validation.test.js": "7e4885aae539add4",
