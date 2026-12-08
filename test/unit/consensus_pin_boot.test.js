@@ -39,16 +39,16 @@ function loadCoinsWithTamperedMainnetCoin(tick) {
     const tampered = JSON.parse(JSON.stringify(bundled));
     tampered.networks.mainnet.firstBlock += 1;
 
-    const originalLoad = Module._load;
+    const originalLoad = Module._load; // eslint-disable-line no-underscore-dangle -- Node's Module._load is the only hook for stubbing require
     delete require.cache[indexPath];
     try {
-        Module._load = function (request, parent, isMain) {
+        Module._load = function (request, parent, isMain) { // eslint-disable-line no-underscore-dangle -- Node's Module._load is the only hook for stubbing require
             if (parent && parent.filename === indexPath && request === `./${tick}.js`) return tampered;
             return originalLoad.call(this, request, parent, isMain);
         };
         return require(indexPath);
     } finally {
-        Module._load = originalLoad;
+        Module._load = originalLoad; // eslint-disable-line no-underscore-dangle -- Node's Module._load is the only hook for stubbing require
         delete require.cache[indexPath];
     }
 }
