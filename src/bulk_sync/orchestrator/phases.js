@@ -20,12 +20,14 @@ const { externalSort }  = require('../merger/external_sort.js')
 const { leftAntiJoin }  = require('../merger/streaming_join.js')
 const { deriveKeys }    = require('../merger/derive_keys.js')
 const { loadKeys }      = require('../merger/loader.js')
-const { HEADER_SIZE, OUTPUTS_RECORD_SIZE, SPENDS_RECORD_SIZE } = require('../writers.js')
+const { HEADER_SIZE, OUTPUTS_RECORD_SIZE, SPENDS_RECORD_SIZE,
+        MAGIC_OUTPUTS, MAGIC_SPENDS, MAGIC_META } = require('../writers.js')
 const { networkToCodes, validateConcatArtifact, parseDatHeader,
         writeSortedManifest, checkSortedManifest } = require('../merger/resume_manifest.js')
 const { OUTPUTS_KEY_SIZE, SPENDS_KEY_SIZE, BULK_SYNC_DIR } = require('./constants.js')
 const { concatFilesWithHeader, readOutputsRecordSize, assertCurrentParseFormat, findFiles } = require('./file_ops.js')
-const { dumpCompleteMarker, parseCompleteMarker, writePhaseMarker } = require('./phase_markers.js')
+const { dumpCompleteMarker, parseCompleteMarker, parseStaleMarker, concatCompleteMarker, concatStaleMarker,
+        readPhaseMarker, writePhaseMarker } = require('./phase_markers.js')
 
 // The orchestrator entry owns the process output (log) and the child spawn
 // that inherits its environment (runChild), and passes both to each phase.
@@ -58,6 +60,8 @@ async function phaseDump(args, dirs, { log, runChild }) {
 async function phaseParse(args, dirs, xdmpFiles, verification, { log, runChild }) {
     const maxWorkers = args.workers || xdmpFiles.length
     log('PARSE', `parsing ${xdmpFiles.length} dumps with up to ${maxWorkers} parallel workers`)
+    writePhaseMarker(dirs.parsed, parseStaleMarker())
+    writePhaseMarker(dirs.merge, concatStaleMarker())
 
     // Process in batches of maxWorkers
     for (let i = 0; i < xdmpFiles.length; i += maxWorkers) {
@@ -130,7 +134,8 @@ function concatReusableForRun(args, allOutputsPath, allSpendsPath, allMetaPath, 
     let concatReusable = fs.existsSync(allOutputsPath) && fs.existsSync(allSpendsPath) && fs.existsSync(allMetaPath)
     if (concatReusable) {
         const expectedIdentity = { ...networkToCodes(args.network), from: args.from, to: args.to }
-        const checks = [allOutputsPath, allSpendsPath, allMetaPath].map(p => validateConcatArtifact(p, expectedIdentity))
+        const streams = [[allOutputsPath, MAGIC_OUTPUTS], [allSpendsPath, MAGIC_SPENDS], [allMetaPath, MAGIC_META]]
+        const checks = streams.map(([p, magic]) => validateConcatArtifact(p, { ...expectedIdentity, magic }))
         const bad = checks.find(c => !c.ok)
         if (bad) {
             log('MERGE', `stale concat artifact, rebuilding: ${bad.reason}`)
@@ -152,9 +157,10 @@ function concatReusableForRun(args, allOutputsPath, allSpendsPath, allMetaPath, 
 }
 
 // Build the three merge inputs from the per-worker parsed files, unless the
-// ones already on disk belong to this run.
+// ones already on disk were built from the current parse and belong to this run.
 function concatOrReuse(args, dirs, allOutputsPath, allSpendsPath, allMetaPath, log) {
-    const concatReusable = concatReusableForRun(args, allOutputsPath, allSpendsPath, allMetaPath, log)
+    const concatReusable = Boolean(readPhaseMarker(dirs.merge, 'concat'))
+        && concatReusableForRun(args, allOutputsPath, allSpendsPath, allMetaPath, log)
     if (concatReusable) {
         const outMB = (fs.statSync(allOutputsPath).size / 1024 / 1024).toFixed(1)
         const spdMB = (fs.statSync(allSpendsPath).size / 1024 / 1024).toFixed(1)
@@ -173,6 +179,7 @@ function concatOrReuse(args, dirs, allOutputsPath, allSpendsPath, allMetaPath, l
         log('MERGE', `concatenated: outputs=${(outBytes / 1024 / 1024).toFixed(1)}MB, spends=${(spdBytes / 1024 / 1024).toFixed(1)}MB`)
 
         concatFilesWithHeader(metaFiles, allMetaPath, HEADER_SIZE)
+        writePhaseMarker(dirs.merge, concatCompleteMarker())
     }
 }
 
@@ -193,6 +200,16 @@ function sortedReusable(sortedPath, expSize, sourceHeader, log) {
     return check.ok
 }
 
+// Returns an externalSort progress callback that logs only the end of the run
+// phase and the end of the merge, so a long sort shows two lines, not one per run.
+function logSortTransitions(what, log) {
+    return function onProgress(ev) {
+        if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
+            log('MERGE', `  sort ${what}: ${ev.phase} ${JSON.stringify(ev)}`)
+        }
+    }
+}
+
 // Sort outputs by (txid + vout); returns the sorted file's path.
 async function sortOutputs(dirs, allOutputsPath, outputsRecordSize, ramBudgetBytes, log) {
     const sortedOutputsPath = path.join(dirs.merge, 'outputs-sorted.dat')
@@ -210,11 +227,7 @@ async function sortOutputs(dirs, allOutputsPath, outputsRecordSize, ramBudgetByt
             tmpDir:      dirs.sortTmp,
             headerSize:  HEADER_SIZE,
             ramBudgetBytes,
-            onProgress(ev) {
-                if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
-                    log('MERGE', `  sort outputs: ${ev.phase} ${JSON.stringify(ev)}`)
-                }
-            }
+            onProgress: logSortTransitions('outputs', log),
         })
         log('MERGE', `outputs sorted: ${outSortResult.recordsSorted} records`)
         writeSortedManifest(sortedOutputsPath, allOutputsHeader)
@@ -239,11 +252,7 @@ async function sortSpends(dirs, allSpendsPath, ramBudgetBytes, log) {
             tmpDir:      dirs.sortTmp,
             headerSize:  HEADER_SIZE,
             ramBudgetBytes,
-            onProgress(ev) {
-                if (ev.phase === 'sort-done' || ev.phase === 'merge-done') {
-                    log('MERGE', `  sort spends: ${ev.phase} ${JSON.stringify(ev)}`)
-                }
-            }
+            onProgress: logSortTransitions('spends', log),
         })
         log('MERGE', `spends sorted: ${spdSortResult.recordsSorted} records`)
         writeSortedManifest(sortedSpendsPath, allSpendsHeader)
@@ -345,4 +354,4 @@ async function phaseLoad(args, dirs, { log }) {
     return result
 }
 
-module.exports = { phaseDump, phaseParse, phaseMerge, phaseLoad }
+module.exports = { phaseDump, phaseParse, phaseMerge, phaseLoad, logSortTransitions, concatOrReuse }

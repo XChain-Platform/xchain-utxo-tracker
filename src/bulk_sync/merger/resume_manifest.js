@@ -13,8 +13,8 @@
 /**
  * XChain UTXO Tracker - Bulk Sync resume artifact validation
  *
- * The orchestrator's resume gates originally keyed on existence (concat) or
- * byte size (sorted intermediates). Both leave a stale-artifact window: a
+ * A resume gate that keys only on existence (concat) or on byte size
+ * (sorted intermediates) leaves a stale-artifact window either way: a
  * merge dir reused across runs can hold an `all-*.dat` or `*-sorted.dat`
  * from a DIFFERENT range/network (or an aborted earlier run) that happens to
  * satisfy the gate, and the pipeline then silently seeds a DB from the wrong
@@ -24,7 +24,8 @@
  *    carries magic/chain/net/firstHeight/lastHeight/recordCount/recordSize.
  *    `validateConcatArtifact` re-derives identity from the header and checks
  *    it against the run's requested {chain, net, from, to} plus internal
- *    size/count consistency. No sidecar needed.
+ *    consistency: size against count for the fixed-record streams, a walk of
+ *    the block records for the variable-length meta stream. No sidecar needed.
  *
  *  - Sorted intermediates are headerless (externalSort strips the header),
  *    so they get a JSON sidecar manifest (`<artifact>.manifest.json`)
@@ -39,9 +40,12 @@
 
 const fs = require('fs')
 
-const { HEADER_SIZE, MAGIC_OUTPUTS, MAGIC_SPENDS, MAGIC_META, CHAIN_CODES, NETWORK_CODES } = require('../writers.js')
+const { HEADER_SIZE, MAGIC_OUTPUTS, MAGIC_SPENDS, MAGIC_META, CHAIN_CODES, NETWORK_CODES,
+        FILE_VERSION, META_TXID_SIZE } = require('../writers.js')
 
 const KNOWN_MAGICS = [MAGIC_OUTPUTS, MAGIC_SPENDS, MAGIC_META].map(m => m.toString('ascii'))
+// Bytes of a meta block record ahead of its txid list; tx_count is the last 4.
+const META_PREFIX_SIZE = 76
 
 // Read and decode a bulk-sync .dat header (layout: writers.writeHeader).
 function parseDatHeader(filePath) {
@@ -80,10 +84,51 @@ function networkToCodes(network) {
     return { chain: CHAIN_CODES[chainName], net: NETWORK_CODES[netName] }
 }
 
+// The body must be exactly recordCount records wide. recordSize 0 on a
+// fixed-record stream is a legacy or foreign artifact. Returns the fault or null.
+function fixedBodyFault(header) {
+    if (header.recordSize === 0) return 'header recordSize 0 (legacy/foreign artifact)'
+    const body = header.fileSize - HEADER_SIZE
+    if (body < 0 || BigInt(body) !== header.recordCount * BigInt(header.recordSize)) {
+        return `body ${body}B != recordCount ${header.recordCount} x recordSize ${header.recordSize}`
+    }
+    return null
+}
+
+// Meta records vary in length (header recordSize 0), so follow each record's
+// tx_count: one record per height of the header range, as many as recordCount
+// says, ending exactly at end of file. Only the record prefixes are read, not
+// the txid lists. Returns the fault or null.
+function metaBodyFault(filePath, header) {
+    if (header.recordSize !== 0) return `meta header recordSize ${header.recordSize}, expected 0`
+    const blocks = header.lastHeight - header.firstHeight + 1
+    if (blocks < 1 || header.recordCount !== BigInt(blocks)) {
+        return `recordCount ${header.recordCount} does not cover heights ${header.firstHeight}..${header.lastHeight}`
+    }
+    const fd = fs.openSync(filePath, 'r')
+    try {
+        const prefix = Buffer.alloc(META_PREFIX_SIZE)
+        let pos = HEADER_SIZE
+        for (let height = header.firstHeight; height <= header.lastHeight; height++) {
+            if (fs.readSync(fd, prefix, 0, META_PREFIX_SIZE, pos) !== META_PREFIX_SIZE) {
+                return `meta truncated at block height ${height}`
+            }
+            if (prefix.readUInt32BE(0) !== height) {
+                return `meta record at byte ${pos} has height ${prefix.readUInt32BE(0)}, expected ${height}`
+            }
+            pos += META_PREFIX_SIZE + META_TXID_SIZE * prefix.readUInt32BE(META_PREFIX_SIZE - 4)
+        }
+        return pos === header.fileSize ? null : `meta records end at byte ${pos}, file is ${header.fileSize}B`
+    } finally {
+        fs.closeSync(fd)
+    }
+}
+
 /**
  * Decide whether an existing concat artifact belongs to THIS run.
- * expected: { chain, net, from, to } - `to` may be null (tip mode: the run's
- * end height was resolved dynamically, so only the start is checkable).
+ * expected: { chain, net, from, to, magic } - `to` may be null (tip mode: the
+ * run's end height was resolved dynamically, so only the start is checkable).
+ * `magic`, when given, is the stream that belongs at this path.
  * Returns { ok: true, header } or { ok: false, reason }.
  */
 function validateConcatArtifact(filePath, expected) {
@@ -96,6 +141,12 @@ function validateConcatArtifact(filePath, expected) {
     if (!KNOWN_MAGICS.includes(header.magic)) {
         return { ok: false, reason: `${filePath}: unknown magic '${header.magic}'` }
     }
+    if (expected.magic && header.magic !== expected.magic.toString('ascii')) {
+        return { ok: false, reason: `${filePath}: magic '${header.magic}' is another stream's, expected '${expected.magic.toString('ascii')}'` }
+    }
+    if (header.version !== FILE_VERSION) {
+        return { ok: false, reason: `${filePath}: header version ${header.version}, expected ${FILE_VERSION}` }
+    }
     if (header.chain !== expected.chain || header.net !== expected.net) {
         return { ok: false, reason: `${filePath}: header chain/net ${header.chain}/${header.net} != requested ${expected.chain}/${expected.net}` }
     }
@@ -105,16 +156,10 @@ function validateConcatArtifact(filePath, expected) {
     if (expected.to !== null && expected.to !== undefined && header.lastHeight !== expected.to) {
         return { ok: false, reason: `${filePath}: header lastHeight ${header.lastHeight} != requested --to ${expected.to}` }
     }
-    // Internal consistency: the body must be exactly recordCount records wide.
-    // (recordSize 0 would be a pre-record_size legacy dump; those never went
-    // through the concat path that patches these headers, so treat as stale.)
-    if (header.recordSize === 0) {
-        return { ok: false, reason: `${filePath}: header recordSize 0 (legacy/foreign artifact)` }
-    }
-    const body = header.fileSize - HEADER_SIZE
-    if (body < 0 || BigInt(body) !== header.recordCount * BigInt(header.recordSize)) {
-        return { ok: false, reason: `${filePath}: body ${body}B != recordCount ${header.recordCount} x recordSize ${header.recordSize}` }
-    }
+    const fault = header.magic === MAGIC_META.toString('ascii')
+        ? metaBodyFault(filePath, header)
+        : fixedBodyFault(header)
+    if (fault) return { ok: false, reason: `${filePath}: ${fault}` }
     return { ok: true, header }
 }
 
