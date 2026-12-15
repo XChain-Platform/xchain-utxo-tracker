@@ -8,10 +8,10 @@
     "src/observability/": 4
   },
   "files": {
-    "src/coins/BTC.js": "ec37a13d1be3375c18fb77dd162ddd2047e598410de6c8050c12cff2766bde81",
-    "src/coins/DOGE.js": "29ac02299b0c779f4e3eda579eeaa9f673c454b73cfe9978a35f03f0e9aed33c",
+    "src/coins/BTC.js": "2aa459d7c53c5ad6338e3767da80333bfad3969d8ee6a62e750b5a3deee51ae6",
+    "src/coins/DOGE.js": "f6fed9d7d2b05504d8202c03daa0dd8f8959015279ba60b37e02b19841f09711",
     "src/coins/LTC.js": "6155195bfa5fdfeab77dec3802ce67b5cc47a77695e81a4a5545d980e4c421dd",
-    "src/coins/consensus_pin.js": "81140b9e83f0643dba962ffcfaea842740ba32935e79a021aecc1845db9b1b8d",
+    "src/coins/consensus_pin.js": "595b4b8a7b4c69f13f43ed46ba467facd9ae237d3c347f0d10bbff8ae2d4217c",
     "src/coins/index.js": "c76c079e3c0e2793f57120c5450ca3a6b7050cd4d4373c207fc9655715c092dc",
     "src/observability/README.md": "e797cb8d46dc601c3a256d7ef066b80b42cdc2fcd22f1f9f33859b288e1f0a06",
     "src/observability/index.js": "913ba5cf8e1d06cefbfda448f6aec5738f2e630efc75f36bff09b17f5c04b3f6",
