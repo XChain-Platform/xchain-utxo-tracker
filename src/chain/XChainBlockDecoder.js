@@ -186,6 +186,12 @@ function readMwebFlaggedTransaction(buf, start, standalone) {
 function assertBlockBodyIntact(block, bufferLength, bodyEnd, extensionFollows) {
     const txs = block.transactions || []
     if (txs.length < 1) throw new Error('Block holds no transactions')
+    const txids = new Set()
+    for (const tx of txs) {
+        const txid = Buffer.from(tx.getHash()).toString('hex')
+        if (txids.has(txid)) throw new Error('Block is merkle-mutated (CVE-2012-2459) by duplicate transaction ' + tx.getId())
+        txids.add(txid)
+    }
     if (bodyEnd !== bufferLength && !extensionFollows) {
         throw new Error('Block has ' + (bufferLength - bodyEnd) + ' bytes after its last transaction')
     }

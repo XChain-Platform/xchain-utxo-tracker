@@ -250,6 +250,23 @@
       "Boundary: confirmation count at the chain tip withholds an output more than one block above a stale cached tip",
       "Boundary: confirmation count at the chain tip withholds every confirmed output while the tip height is still uninitialized"
     ],
+    "15033895368525ec": [
+      "restore archive identity helpers leaves coin/network null for a NETWORK that does not split",
+      "restore archive identity helpers leaves missing archive fields unchecked but rejects missing target fields",
+      "restore archive identity helpers reads only format-1 metadata",
+      "restore archive identity helpers splits the combined NETWORK xchain-node sets at its last dash",
+      "validateBootstrapArchiveOrThrow archive identity gate accepts a legacy wrapper with no bootstrap.json, an unparseable one, and null coin/network",
+      "validateBootstrapArchiveOrThrow archive identity gate accepts a matching identity, compared case-insensitively",
+      "validateBootstrapArchiveOrThrow archive identity gate accepts a matching wrapper whose bootstrap.json does not lead the archive",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a correctly signed wrapper published for another coin and network",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a foreign-coin wrapper even when bootstrap.json does not lead the archive",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a present bootstrap.json that is not readable format-1 metadata",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose coin alone differs",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose module alone differs",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose network alone differs",
+      "validateBootstrapArchiveOrThrow archive identity gate refuses declared coin and network when the restore target omits them",
+      "validateBootstrapArchiveOrThrow archive identity gate still refuses a foreign module when the tracker NETWORK names no coin/network"
+    ],
     "19f376a5e1bba84a": [
       "bootstrap/restore recovery handlers bootstrap failure resumes indexing and preserves a surfaced error on the task",
       "bootstrap/restore recovery handlers restore PRE-wipe validation abort resumes indexing and does not fail loud",
@@ -1102,10 +1119,17 @@
       "BlockchainConnector getBlockchainInfo returns result on success",
       "BlockchainConnector getBlockchainInfo throws when result is null"
     ],
+    "653f74cb20a884f9": [
+      "sync loop requested block hash integrity returns a prefetched body whose header matches its requested hash",
+      "sync loop requested block hash integrity routes a prefetched header mismatch through the fetch-failure path"
+    ],
     "66f85302a840239a": [
       "Boundary: Empty and minimal blocks processes a block with only a coinbase transaction",
       "Boundary: Empty and minimal blocks processes a block with zero transactions",
       "Boundary: Empty and minimal blocks processes two consecutive empty blocks"
+    ],
+    "68df9430d3352237": [
+      "header-only block fetch counts a fetch failure without decoding or opening a store transaction"
     ],
     "693374d467e430be": [
       "Regression (bulk-sync): W creation-block index parity and reorg unwind removeCreatedOutputsInBlock finds seeded W keys and purges rolled-back O/H",
@@ -2283,7 +2307,15 @@
       "legacy bootstrap converter refusal @regression does not inspect or change any supplied path",
       "legacy bootstrap converter refusal @regression refuses without arguments with rebuild guidance"
     ],
-    "cc907fdbbfd57887": [
+    "cd6521ae25379703": [
+      "bulk-sync dump AuxPoW strip fallback passes a non-AuxPoW chain straight through getBlocksBatch",
+      "bulk-sync dump AuxPoW strip fallback reassembles only the block whose strip fails and keeps height order",
+      "bulk-sync dump AuxPoW strip fallback refuses a reassembled block whose header does not hash to the block hash",
+      "bulk-sync dump AuxPoW strip fallback rethrows an untagged batch error without any per-block refetch",
+      "bulk-sync dump AuxPoW strip fallback rethrows an untagged per-block error without reassembling",
+      "bulk-sync dump requested-hash check refuses a batch that answers one height with another block"
+    ],
+    "cdc44d0c05a1e9ea": [
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] AuxPoW section with nothing after it: getBlockWithoutAuxPow rejects tagged auxPowParseFailure",
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] AuxPoW section with nothing after it: getBlocksBatchWithoutAuxPow rejects tagged auxPowParseFailure",
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] AuxPoW section with nothing after it: the strip throws instead of returning a block",
@@ -2306,6 +2338,8 @@
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] parent header dropped: getBlocksBatchWithoutAuxPow rejects tagged auxPowParseFailure",
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] parent header dropped: the strip throws instead of returning a block",
       "AuxPoW stripped-block integrity @regression a malformed AuxPoW section is refused, never a block [REGRESSION P1] the legacy long-header path refuses a cut that leaves trailing bytes",
+      "AuxPoW stripped-block integrity @regression a merkle-mutated duplicate tail [REGRESSION P1] the AuxPoW strip rejects the repeated txid despite the unchanged merkle root",
+      "AuxPoW stripped-block integrity @regression a merkle-mutated duplicate tail [REGRESSION P1] the plain decoder rejects the repeated txid despite the unchanged merkle root",
       "AuxPoW stripped-block integrity @regression a real merge-mined block [REGRESSION P1] decodes the stripped block to the real txids",
       "AuxPoW stripped-block integrity @regression a real merge-mined block [REGRESSION P1] strips to the pure block when getblockheader carries the AuxPoW bytes",
       "AuxPoW stripped-block integrity @regression a real merge-mined block [REGRESSION P1] strips to the pure block when getblockheader returns the 80-byte header",
@@ -2805,12 +2839,9 @@
       "directory layout contract keeps the retired kebab-case and camelCase paths gone",
       "directory layout contract leaves all 22 non-suite support files at their original basename"
     ],
-    "ecfc3dcdf9579437": [
-      "bulk-sync dump AuxPoW strip fallback passes a non-AuxPoW chain straight through getBlocksBatch",
-      "bulk-sync dump AuxPoW strip fallback reassembles only the block whose strip fails and keeps height order",
-      "bulk-sync dump AuxPoW strip fallback refuses a reassembled block whose header does not hash to the block hash",
-      "bulk-sync dump AuxPoW strip fallback rethrows an untagged batch error without any per-block refetch",
-      "bulk-sync dump AuxPoW strip fallback rethrows an untagged per-block error without reassembling"
+    "ed3cae6ea5c8a982": [
+      "bulk-sync validate_db seed marker accepts only a candidate marker that names the candidate tip",
+      "bulk-sync validate_db seed marker still reports other M keys and a corrupt seed marker as extra"
     ],
     "ed8d538f06fb1b36": [
       "XChainUtxoTracker sync loop: malformed block hex retries a truncated batched getblock reply and then indexes"
@@ -2918,22 +2949,6 @@
       "Regression (bulk-sync): txid parity with the live output pass ignores a stray tx.id property on both paths",
       "Regression (bulk-sync): txid parity with the live output pass keys a decoded transaction by its parsed-bytes txid on both paths"
     ],
-    "fb37aabce1cbc0f2": [
-      "restore archive identity helpers leaves coin/network null for a NETWORK that does not split",
-      "restore archive identity helpers leaves missing archive fields unchecked but rejects missing target fields",
-      "restore archive identity helpers reads only format-1 metadata",
-      "restore archive identity helpers splits the combined NETWORK xchain-node sets at its last dash",
-      "validateBootstrapArchiveOrThrow archive identity gate accepts a legacy wrapper with no bootstrap.json, an unparseable one, and null coin/network",
-      "validateBootstrapArchiveOrThrow archive identity gate accepts a matching identity, compared case-insensitively",
-      "validateBootstrapArchiveOrThrow archive identity gate accepts a matching wrapper whose bootstrap.json does not lead the archive",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses a correctly signed wrapper published for another coin and network",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses a foreign-coin wrapper even when bootstrap.json does not lead the archive",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose coin alone differs",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose module alone differs",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses a wrapper whose network alone differs",
-      "validateBootstrapArchiveOrThrow archive identity gate refuses declared coin and network when the restore target omits them",
-      "validateBootstrapArchiveOrThrow archive identity gate still refuses a foreign module when the tracker NETWORK names no coin/network"
-    ],
     "fb74bdf0ee81efe7": [
       "E2E: Mempool Lifecycle C1: mempool detection shows pending balance after updateMempool() processes a new tx",
       "E2E: Mempool Lifecycle C2: mempool to confirmed transition moves balance from pending to confirmed when tx is mined",
@@ -3032,8 +3047,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 205,
-      "titleCount": 1623,
+      "fileCount": 208,
+      "titleCount": 1632,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
@@ -3074,7 +3089,7 @@
         "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
         "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
-        "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
+        "test/unit/bootstrap_restore/archive_identity.test.js": "15033895368525ec",
         "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
         "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
         "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
@@ -3092,7 +3107,8 @@
         "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
         "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
-        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
+        "test/unit/bulk_sync/validate_db_seed_marker.test.js": "ed3cae6ea5c8a982",
+        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "cd6521ae25379703",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
         "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
@@ -3114,6 +3130,7 @@
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
+        "test/unit/header_only_block_fetch.test.js": "68df9430d3352237",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
         "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
@@ -3195,6 +3212,7 @@
         "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
         "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
+        "test/unit/sync_loop/requested_block_hash_integrity.test.js": "653f74cb20a884f9",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
         "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
@@ -3212,7 +3230,7 @@
         "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
-        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
+        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cdc44d0c05a1e9ea",
         "test/unit/wire_parse/mempool_node_txid.test.js": "fb806a3c556db339",
         "test/unit/wire_parse/mweb_transaction_serialization.test.js": "afa2fc981402504f",
         "test/unit/xchain_block_decoder.test.js": "afbc5358d0798b3b",
@@ -3243,8 +3261,8 @@
       }
     },
     "test:all": {
-      "fileCount": 298,
-      "titleCount": 2218,
+      "fileCount": 301,
+      "titleCount": 2227,
       "files": {
         "test/boundary/confirmations.test.js": "1435998dbed674e5",
         "test/boundary/key_range_scan.test.js": "6f265b450aa35233",
@@ -3378,7 +3396,7 @@
         "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
         "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
-        "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
+        "test/unit/bootstrap_restore/archive_identity.test.js": "15033895368525ec",
         "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
         "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
         "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
@@ -3396,7 +3414,8 @@
         "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
         "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
-        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
+        "test/unit/bulk_sync/validate_db_seed_marker.test.js": "ed3cae6ea5c8a982",
+        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "cd6521ae25379703",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
         "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
@@ -3418,6 +3437,7 @@
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
+        "test/unit/header_only_block_fetch.test.js": "68df9430d3352237",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
         "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
@@ -3499,6 +3519,7 @@
         "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
         "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
+        "test/unit/sync_loop/requested_block_hash_integrity.test.js": "653f74cb20a884f9",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
         "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
@@ -3516,7 +3537,7 @@
         "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
-        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
+        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cdc44d0c05a1e9ea",
         "test/unit/wire_parse/mempool_node_txid.test.js": "fb806a3c556db339",
         "test/unit/wire_parse/mweb_transaction_serialization.test.js": "afa2fc981402504f",
         "test/unit/xchain_block_decoder.test.js": "afbc5358d0798b3b",
@@ -3797,8 +3818,8 @@
       }
     },
     "test:unit:ondisk": {
-      "fileCount": 205,
-      "titleCount": 1623,
+      "fileCount": 208,
+      "titleCount": 1632,
       "files": {
         "test/unit/XChainUtxoTracker/catch_up_helpers.test.js": "1c01872fd6caa5a6",
         "test/unit/address_queries_p2a.test.js": "4c72a6341a41d200",
@@ -3839,7 +3860,7 @@
         "test/unit/blockchain_connector.test/12_get_block_malformed_hex.test.js": "d695670039e89906",
         "test/unit/body_byte_gate_limits.test.js": "7910bde821d1b8c0",
         "test/unit/bootstrap_archive_validation.test.js": "0825e9586939eddf",
-        "test/unit/bootstrap_restore/archive_identity.test.js": "fb37aabce1cbc0f2",
+        "test/unit/bootstrap_restore/archive_identity.test.js": "15033895368525ec",
         "test/unit/bootstrap_restore/node_tip_guard.test.js": "1239fb24ce6b47e0",
         "test/unit/bootstrap_restore/snapshot_staging_exclusion.test.js": "07855a3687cf6433",
         "test/unit/bootstrap_restore/source_swap.test.js": "4f25b712365a2be0",
@@ -3857,7 +3878,8 @@
         "test/unit/bulk_sync/merger/external_sort_phases.test.js": "d19fad249d6a7b48",
         "test/unit/bulk_sync/orchestrator/cli_options.test.js": "8fadd44b1690592f",
         "test/unit/bulk_sync/orchestrator/resume_markers.test.js": "9dd75d64181e20db",
-        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "ecfc3dcdf9579437",
+        "test/unit/bulk_sync/validate_db_seed_marker.test.js": "ed3cae6ea5c8a982",
+        "test/unit/bulk_sync_dump_auxpow_fallback.test.js": "cd6521ae25379703",
         "test/unit/bulk_sync_env_validation.test.js": "03b2b80d56d527be",
         "test/unit/bulk_sync_stop_drain.test.js": "c985cbf9d591b42d",
         "test/unit/bulk_sync_tip_safety.test.js": "bc8d803887903c3f",
@@ -3879,6 +3901,7 @@
         "test/unit/gate_status_parity.test.js": "b50dc1acfa5ae63b",
         "test/unit/halt_marker/halt_marker_persistence.test.js": "891a5d56298a0449",
         "test/unit/halt_marker/halt_marker_wiring.test.js": "558e1614924dfa4b",
+        "test/unit/header_only_block_fetch.test.js": "68df9430d3352237",
         "test/unit/health_status.test.js": "d1a02d5689682c6c",
         "test/unit/jsonrpc_body_guard.test.js": "58706b2a54fa0008",
         "test/unit/key_schema_invariant.test.js": "af64eb0a0a0a6454",
@@ -3960,6 +3983,7 @@
         "test/unit/sync_loop/malformed_block_hex.test.js": "ed8d538f06fb1b36",
         "test/unit/sync_loop/node_tip_parse_gate.test.js": "b8cac56cca52b75b",
         "test/unit/sync_loop/reorgs.test.js": "3e10ae373b8818ae",
+        "test/unit/sync_loop/requested_block_hash_integrity.test.js": "653f74cb20a884f9",
         "test/unit/sync_loop/shorter_branch_flush.test.js": "bf67c16348459548",
         "test/unit/sync_loop/synced_latch.test.js": "37e126095658350b",
         "test/unit/sync_loop/tip_drop_mid_batch.test.js": "7630ae8e6c11ceec",
@@ -3977,7 +4001,7 @@
         "test/unit/utxo_tracker_metrics.test.js": "09242ecb93f50f29",
         "test/unit/value_codec.test.js": "98732a948e256523",
         "test/unit/verify_reorg_retry.test.js": "40bcfd21a9105cda",
-        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cc907fdbbfd57887",
+        "test/unit/wire_parse/auxpow_stripped_block_integrity.test.js": "cdc44d0c05a1e9ea",
         "test/unit/wire_parse/mempool_node_txid.test.js": "fb806a3c556db339",
         "test/unit/wire_parse/mweb_transaction_serialization.test.js": "afa2fc981402504f",
         "test/unit/xchain_block_decoder.test.js": "afbc5358d0798b3b",

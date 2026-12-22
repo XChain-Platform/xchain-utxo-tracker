@@ -79,6 +79,16 @@ async function expectRefusal(archive, pattern, identity = TARGET) {
     expect(unwrapDirs(), 'the refused unwrap must clean its temp dir').to.equal(before);
 }
 
+async function expectUnreadableRefusal(archive) {
+    const before = unwrapDirs();
+    let err = null;
+    try { await validateBootstrapArchiveOrThrow(archive, { identity: TARGET }); } catch (e) { err = e; }
+    expect(err, 'expected an unreadable metadata refusal').to.be.an('error');
+    expect(err.message).to.match(/bootstrap\.json is present but is not readable format-1 metadata/);
+    expect(err.message).to.include('nothing was wiped');
+    expect(unwrapDirs(), 'the refused unwrap must clean its temp dir').to.equal(before);
+}
+
 // Prove a fixture really carries bootstrap.json somewhere other than first.
 function expectMetaNotLeading(archive) {
     const listing = spawnSync('tar', ['-tzf', archive], { encoding: 'utf8' });
@@ -93,8 +103,8 @@ async function expectAccepted(archive) {
     fs.rmSync(res.tmpDir, { recursive: true, force: true });
 }
 
-describe('validateBootstrapArchiveOrThrow archive identity gate', function () {
-    let tmp;
+let tmp;
+function installArchiveHooks() {
     beforeEach(function () {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xchain-identity-test-'));
         // Unsigned fixtures take the local-snapshot opt-out; the signed case clears it.
@@ -105,6 +115,10 @@ describe('validateBootstrapArchiveOrThrow archive identity gate', function () {
         delete process.env.UTXO_TRACKER_BOOTSTRAP_PUBKEY;
         fs.rmSync(tmp, { recursive: true, force: true });
     });
+}
+
+describe('validateBootstrapArchiveOrThrow archive identity gate', function () {
+    installArchiveHooks();
 
     it('refuses a correctly signed wrapper published for another coin and network', async function () {
         delete process.env.BOOTSTRAP_RESTORE_ALLOW_UNSIGNED;
@@ -124,10 +138,25 @@ describe('validateBootstrapArchiveOrThrow archive identity gate', function () {
     });
 
     it('accepts a legacy wrapper with no bootstrap.json, an unparseable one, and null coin/network', async function () {
-        for (const body of [null, 'not json', meta({ coin: null, network: null })]) {
+        for (const body of [null, meta({ coin: null, network: null })]) {
             await expectAccepted(buildWrapper(fs.mkdtempSync(path.join(tmp, 'case-')), body));
         }
     });
+
+    it('refuses a present bootstrap.json that is not readable format-1 metadata', async function () {
+        const bodies = [
+            'not json', JSON.stringify({ format: 2, module: 'xchain-utxo-tracker' }),
+            '[]', 'null', 'x'.repeat(64 * 1024 + 1),
+        ];
+        for (const body of bodies) {
+            const dir = fs.mkdtempSync(path.join(tmp, 'unreadable-'));
+            await expectUnreadableRefusal(buildWrapper(dir, body));
+        }
+    });
+});
+
+describe('validateBootstrapArchiveOrThrow archive identity gate', function () {
+    installArchiveHooks();
 
     it('still refuses a foreign module when the tracker NETWORK names no coin/network', async function () {
         const noNet = { module: 'xchain-utxo-tracker', coin: null, network: null };

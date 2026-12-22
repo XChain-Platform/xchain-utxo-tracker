@@ -30,6 +30,9 @@ const DOGE = VECTORS.doge4500000
 const BODY = '03' + DOGE.txs.join('')
 const NODE_BLOCK = DOGE.header + DOGE.auxpow + BODY
 const PURE_BLOCK = DOGE.header + BODY
+const DUPLICATED_TAIL_BODY = '04' + DOGE.txs.join('') + DOGE.txs[DOGE.txs.length - 1]
+const DUPLICATED_TAIL_BLOCK = DOGE.header + DUPLICATED_TAIL_BODY
+const DUPLICATED_TAIL_NODE_BLOCK = DOGE.header + DOGE.auxpow + DUPLICATED_TAIL_BODY
 
 const AUX = Buffer.from(DOGE.auxpow, 'hex')
 const COINBASE_LENGTH = bitcoinjs.Transaction.fromBuffer(AUX, true).byteLength()
@@ -66,6 +69,20 @@ function connectorServing(blockHex, headerHex) {
     }
     return connector
 }
+
+describe('AuxPoW stripped-block integrity @regression', function () {
+    describe('a merkle-mutated duplicate tail [REGRESSION P1]', function () {
+        it('the plain decoder rejects the repeated txid despite the unchanged merkle root', function () {
+            assert.throws(() => new XChainBlockDecoder('dogecoin-mainnet').blockFromHex(DUPLICATED_TAIL_BLOCK),
+                /duplicate transaction/)
+        })
+
+        it('the AuxPoW strip rejects the repeated txid despite the unchanged merkle root', function () {
+            assert.throws(() => stripAuxPowFromBlockHex(DOGE.header, DUPLICATED_TAIL_NODE_BLOCK),
+                /duplicate transaction/)
+        })
+    })
+})
 
 describe('AuxPoW stripped-block integrity @regression', function () {
     describe('a real merge-mined block [REGRESSION P1]', function () {

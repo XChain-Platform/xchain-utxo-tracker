@@ -28,9 +28,8 @@
  * bytes), value = hex-string / hash-string bytes. These keys are NOT in any
  * .dat file; they are read from L.json.
  *
- * The same final batch writes the undo-window watermark Q (0x51) as the
- * seeded N window depth, the value a live tracker at the same tip holds, so
- * the first boot reads a refilling window as refilling, not as a rollback.
+ * The same final batch writes the undo-window watermark Q (0x51) and the
+ * seeded-tip M marker used by reorg recovery.
  *
  ********************************************************************/
 
@@ -41,7 +40,10 @@ const { LAYOUT }       = require('./derive_keys.js')
 const { TX_INDEX_LAYOUT } = require('./derive_keys/derive_keys_pass.js')
 const { RecordReader } = require('./streaming_join.js')
 const { encodeOutput, kOutBlk } = require('../../store/level_up_db.js')
-const { Q_UNDO_WATERMARK_KEY } = require('../../XChainUtxoTracker/constants.js')
+const {
+    Q_UNDO_WATERMARK_KEY,
+    SEEDED_UNDO_MARKER_KEY,
+} = require('../../XChainUtxoTracker/constants.js')
 const { PREFIX_LAYOUT_VERSION, STORE_LAYOUT_VERSION } = require('../../store/level_up_db/constants.js')
 const { ClassicLevel } = require('classic-level')
 
@@ -205,9 +207,9 @@ function peekLastMarkers(keysDir) {
     catch (e) { return null }
 }
 
-// Write the LAST_* markers, the Q watermark and the store layout stamp in one last
-// batch, after every prefix: a load that stops early leaves no stamp and no tip, and
-// the tracker's boot gate refuses such a store rather than reading it.
+// Write the LAST_* markers, Q, the seeded-tip marker and the layout stamp in one
+// last batch. A load that stops early leaves no stamp and no tip, so the tracker
+// refuses the incomplete store.
 async function writeFinalMarkers(db, keysDir, stats) {
     const L = readLastMarkers(keysDir)
     // DB is opened with buffer encodings; store the string metadata keys
@@ -215,12 +217,14 @@ async function writeFinalMarkers(db, keysDir, stats) {
     const finalOps = [
         { type: 'put', key: Buffer.from('LAST_BLOCK_HEIGHT'), value: Buffer.from(L.LAST_BLOCK_HEIGHT) },
         { type: 'put', key: Buffer.from('LAST_BLOCK_HASH'),   value: Buffer.from(L.LAST_BLOCK_HASH)   },
+        { type: 'put', key: SEEDED_UNDO_MARKER_KEY,           value: Buffer.from(L.LAST_BLOCK_HASH, 'hex') },
         { type: 'put', key: PREFIX_LAYOUT_VERSION,            value: Buffer.from(String(STORE_LAYOUT_VERSION)) },
     ]
     // Write Q only for a non-empty window, as the live tracker does (derive caps N at undoBlocks).
     if (stats.N > 0) finalOps.push({ type: 'put', key: Q_UNDO_WATERMARK_KEY, value: Buffer.from(String(stats.N)) })
     await db.batch(finalOps)
     stats.L = 3
+    stats.M = 1
     stats.Q = stats.N > 0 ? 1 : 0
 }
 

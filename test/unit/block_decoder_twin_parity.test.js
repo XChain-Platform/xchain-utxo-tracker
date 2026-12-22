@@ -217,6 +217,9 @@ function headerFor(plainTxHexes) {
 
 // The smallest tx the count bound admits: version, 0 inputs, 0 outputs, locktime.
 const MIN_TX_HEX = '01000000' + '00' + '00' + '00000000';
+// Its siblings by lock time, since a block may not hold the same transaction twice.
+const SIX_TXS = [0, 1, 2, 3, 4, 5].map(n => MIN_TX_HEX.slice(0, -8) + '0' + n + '000000');
+const MIN_TXS = SIX_TXS.slice(0, 3);
 
 // A segwit coinbase whose second output is a witness commitment of 0xab x 32.
 const SEGWIT_COINBASE_HEX =
@@ -230,6 +233,7 @@ const SEGWIT_COINBASE_HEX =
 // Each vector pins the TRACKER outcome as well (throw, txs: null for header-only, or a
 // tx count), so the cross-repo comparison cannot pass because every vector threw.
 const L = LEGACY_TX_HEX;
+const L2 = L.slice(0, -8) + '01000000';
 const BLOCK_VECTORS = [
     { name: 'header only, exactly 80 bytes', hex: HEADER_HEX, expect: { txs: null } },
     { name: 'buffer under 80 bytes', hex: HEADER_HEX.slice(0, 80), expect: 'throw' },
@@ -239,14 +243,17 @@ const BLOCK_VECTORS = [
     { name: 'one plain tx, then a trailing byte', hex: headerFor([L]) + '01' + L + '00', expect: 'throw' },
     { name: 'HogEx last, flag 08', hex: headerFor([L]) + '01' + hogexTx('08'), expect: { txs: 1 } },
     { name: 'HogEx last, flag 09', hex: headerFor([L]) + '01' + hogexTx('09'), expect: { txs: 1 } },
-    { name: 'plain tx then HogEx last', hex: headerFor([L, L]) + '02' + L + hogexTx('08'), expect: { txs: 2 } },
+    { name: 'plain tx then HogEx last', hex: headerFor([L2, L]) + '02' + L2 + hogexTx('08'), expect: { txs: 2 } },
+    { name: 'last tx repeated under an unchanged merkle root', hex: headerFor([MIN_TXS[0], MIN_TXS[1], L]) + '04' + MIN_TXS[0] + MIN_TXS[1] + L + L, expect: 'throw' },
+    { name: 'last two txs of six repeated under an unchanged merkle root', hex: headerFor(SIX_TXS) + '08' + SIX_TXS.concat(SIX_TXS.slice(4)).join(''), expect: 'throw' },
+    { name: 'six distinct txs', hex: headerFor(SIX_TXS) + '06' + SIX_TXS.join(''), expect: { txs: 6 } },
     { name: 'HogEx last, then extension-block bytes', hex: headerFor([L]) + '01' + hogexTx('08') + '0102', expect: { txs: 1 } },
     { name: 'HogEx last with a non-null MWEB tag', hex: headerFor([L]) + '01' + hogexTx('08').slice(0, -10) + '01ab' + L.slice(-8), expect: 'throw' },
     { name: 'HogEx-shaped FIRST tx is not stripped', hex: HEADER_HEX + '02' + hogexTx('08') + LEGACY_TX_HEX, expect: 'throw' },
     { name: 'version 03 HogEx shape is not stripped', hex: HEADER_HEX + '01' + hogexTx('08', '03000000'), expect: 'throw' },
     { name: 'forged tx count', hex: HEADER_HEX + 'c8' + LEGACY_TX_HEX, expect: 'throw' },
     { name: 'truncated tx-count varint', hex: HEADER_HEX + 'fd01', expect: 'throw' },
-    { name: 'count bound: N txs in exactly 10*N bytes', hex: headerFor([MIN_TX_HEX, MIN_TX_HEX, MIN_TX_HEX]) + '03' + MIN_TX_HEX.repeat(3), expect: { txs: 3 } },
+    { name: 'count bound: N txs in exactly 10*N bytes', hex: headerFor(MIN_TXS) + '03' + MIN_TXS.join(''), expect: { txs: 3 } },
     { name: 'count bound: N+1 claimed in 10*N bytes', hex: HEADER_HEX + '04' + MIN_TX_HEX.repeat(3), expect: 'throw' },
     { name: 'truncated tx body', hex: HEADER_HEX + '01' + LEGACY_TX_HEX.slice(0, LEGACY_TX_HEX.length / 2), expect: 'throw' },
     { name: 'witness commitment', hex: headerFor([SEGWIT_COINBASE_HEX]) + '01' + SEGWIT_COINBASE_HEX, expect: { txs: 1, witnessCommit: 'ab'.repeat(32) } },

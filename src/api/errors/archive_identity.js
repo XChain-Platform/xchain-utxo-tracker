@@ -40,20 +40,25 @@ function findMemberByBasename(rootDir, wantBase) {
 const BOOTSTRAP_META_MAX_BYTES = 64 * 1024
 
 // Read the unwrapped bootstrap.json by basename wherever it sits (leading the wrapper only speeds
-// xchain-node's read), or null when absent, oversized, unreadable or not format 1 (a legacy archive).
+// xchain-node's read), reporting presence separately when it is unreadable or not format 1.
 function readUnwrappedArchiveMeta(tmpDir) {
     const metaPath = findMemberByBasename(tmpDir, BOOTSTRAP_META_MEMBER)
     try {
-        return (metaPath && fs.statSync(metaPath).size <= BOOTSTRAP_META_MAX_BYTES)
+        const meta = metaPath && fs.statSync(metaPath).size <= BOOTSTRAP_META_MAX_BYTES
             ? parseArchiveMeta(fs.readFileSync(metaPath, 'utf8')) : null
-    } catch (_) { return null }
+        return { present: metaPath !== null, meta }
+    } catch (_) { return { present: metaPath !== null, meta: null } }
 }
 
 // Identity gate, after provenance (so the metadata is authenticated) and before the wipe:
 // refuse a wrapper whose bootstrap.json names another module, coin or network, or a real
 // signed archive for another combo passes every gate and installs a foreign chain's store.
 function assertArchiveIdentityOrThrow(tmpDir, source, target) {
-    const meta = readUnwrappedArchiveMeta(tmpDir)
+    const { present, meta } = readUnwrappedArchiveMeta(tmpDir)
+    if (present && !meta) {
+        throw new Error(`Refusing to restore "${source}": its bootstrap.json is present but is not readable format-1 metadata; `
+            + 'its identity cannot be checked against this tracker, and nothing was wiped.')
+    }
     const identity = compareArchiveIdentity(meta, target)
     const label = (id) => `${id.module || '?'} ${id.coin || '?'}/${id.network || '?'}`
     if (identity.status === 'mismatch') {
@@ -63,7 +68,7 @@ function assertArchiveIdentityOrThrow(tmpDir, source, target) {
             + `tracker is ${label(target)}. The archive belongs to another tracker; nothing was wiped.`
             + (missingTarget ? ' Configure NETWORK as <coin>-<network> so the restore target names both fields.' : ''))
     }
-    // An archive that does not name a field cannot be compared on it: say so, then restore as before.
+    // An absent member or one missing a field cannot be compared on it: say so, then restore as before.
     if (identity.status === 'unchecked')
         logger.warn(`Bootstrap archive identity not checked for ${identity.unchecked.join('/')} `
             + `(archive does not declare it); restore target is ${label(target)}.`)

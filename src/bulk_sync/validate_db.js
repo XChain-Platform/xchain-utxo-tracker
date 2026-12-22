@@ -25,6 +25,7 @@
  ********************************************************************/
 
 const { ClassicLevel } = require('classic-level')
+const { SEEDED_UNDO_MARKER_KEY } = require('../XChainUtxoTracker/constants.js')
 
 const DEFAULT_LIMIT   = 20
 
@@ -92,6 +93,18 @@ async function openDb(path) {
     return db
 }
 
+async function readCandidateTip(db) {
+    try {
+        const value = await db.get(Buffer.from('LAST_BLOCK_HASH'))
+        if (value === undefined) return null
+        const hex = Buffer.from(value).toString()
+        return /^[0-9a-f]{64}$/i.test(hex) ? Buffer.from(hex, 'hex') : null
+    } catch (err) {
+        if (err && (err.notFound || err.code === 'LEVEL_NOT_FOUND')) return null
+        throw err
+    }
+}
+
 // Pull-based adapter over an abstract-level iterator so the two-way merge-walk
 // below can advance each side independently. abstract-level's `it.next()`
 // resolves to a [key, value] tuple or undefined at end-of-stream.
@@ -151,9 +164,10 @@ async function main() {
 
     const itA = makeIterator(truthDb, itOpts)
     const itB = makeIterator(candDb,  itOpts)
+    const candidateTip = await readCandidateTip(candDb)
 
     const startedAt = Date.now()
-    const { stats, diffs } = await walkDatabases(itA, itB, args.limit)
+    const { stats, diffs, expectedSeedMarkers } = await walkDatabases(itA, itB, args.limit, candidateTip)
 
     await itA.end()
     await itB.end()
@@ -164,6 +178,9 @@ async function main() {
     const elapsed = Date.now() - startedAt
     const totals = printPrefixTable(stats)
     printDiffs(diffs)
+    if (expectedSeedMarkers > 0) {
+        console.log(`[validate-db] note: ${expectedSeedMarkers} expected seed marker present only in candidate`)
+    }
     printResult(totals, elapsed)
 }
 
@@ -183,18 +200,33 @@ function iteratorOptions(args) {
 // Walks both iterators in key order, counting matches, value diffs, keys
 // missing from the candidate and extra keys per prefix byte, and keeping the
 // first `limit` differences verbatim.
-async function walkDatabases(itA, itB, limit) {
+function isExpectedSeedMarker(entry, candidateTip) {
+    const key = Buffer.from(entry.key)
+    const value = Buffer.from(entry.value)
+    if (!candidateTip || candidateTip.length !== 32 || !key.equals(SEEDED_UNDO_MARKER_KEY)) return false
+    if (value.length < 32 || !value.subarray(0, 32).equals(candidateTip)) return false
+    return value.subarray(32).every(byte => byte === 0)
+}
+
+function recordCandidateOnly(stats, diffs, limit, entry, candidateTip) {
+    if (isExpectedSeedMarker(entry, candidateTip)) return true
+    bump(stats, prefixKey(entry.key), 'extra')
+    if (diffs.length < limit) {
+        diffs.push({ type: 'extra', key: Buffer.from(entry.key), value: Buffer.from(entry.value) })
+    }
+    return false
+}
+
+async function walkDatabases(itA, itB, limit, candidateTip = null) {
     const stats = {}
     const diffs = []
+    let expectedSeedMarkers = 0
     let a = await itA.next()
     let b = await itB.next()
 
     while (a !== null || b !== null) {
         if (a === null) {
-            bump(stats, prefixKey(b.key), 'extra')
-            if (diffs.length < limit) {
-                diffs.push({ type: 'extra', key: Buffer.from(b.key), value: Buffer.from(b.value) })
-            }
+            if (recordCandidateOnly(stats, diffs, limit, b, candidateTip)) expectedSeedMarkers++
             b = await itB.next()
             continue
         }
@@ -232,14 +264,11 @@ async function walkDatabases(itA, itB, limit) {
             }
             a = await itA.next()
         } else {
-            bump(stats, prefixKey(b.key), 'extra')
-            if (diffs.length < limit) {
-                diffs.push({ type: 'extra', key: Buffer.from(b.key), value: Buffer.from(b.value) })
-            }
+            if (recordCandidateOnly(stats, diffs, limit, b, candidateTip)) expectedSeedMarkers++
             b = await itB.next()
         }
     }
-    return { stats, diffs }
+    return { stats, diffs, expectedSeedMarkers }
 }
 
 // Prints one line per prefix byte plus a total line, and returns the totals.
@@ -299,8 +328,12 @@ function printResult({ tMatches, tDiffs, tMissing, tExtra }, elapsed) {
     }
 }
 
-main().catch(err => {
-    console.error('[validate-db] FATAL:', err.message)
-    if (err.stack) console.error(err.stack)
-    process.exit(1)
-})
+if (require.main === module) {
+    main().catch(err => {
+        console.error('[validate-db] FATAL:', err.message)
+        if (err.stack) console.error(err.stack)
+        process.exit(1)
+    })
+}
+
+module.exports = { walkDatabases }
