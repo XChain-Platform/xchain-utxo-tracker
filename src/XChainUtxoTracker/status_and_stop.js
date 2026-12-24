@@ -19,6 +19,39 @@
 const bitcoin = require('bitcoinjs-lib')
 const { MEMPOOL_INTERVAL } = require('./constants.js')
 
+async function closeAbortedStore(tracker){
+    if (tracker.parsingStopped) return
+    await tracker.stopNativeHistory()
+    await tracker.db.close()
+    tracker.parsingStopped = true
+}
+
+function stopMempoolPolling(tracker){
+    if (!tracker.mempoolInterval) return
+    clearInterval(tracker.mempoolInterval)
+    tracker.mempoolInterval = null
+}
+
+async function waitForParsingStop(tracker){
+    let triesCount = 10
+    while (!tracker.parsingStopped && !tracker.parsingAborted && triesCount > 0) {
+        await tracker.sleep(1000)
+        triesCount--
+    }
+    return triesCount
+}
+
+function restoreAfterStopTimeout(tracker){
+    // A timed-out administrative pause must leave the loop running unless a
+    // shutdown drain is latched, or it will later close the store without a relaunch.
+    if (!tracker.drainRequested) {
+        tracker.keepParsing = true
+        if (tracker.mempoolInterval == null)
+            tracker.mempoolInterval = setInterval(tracker.updateMempool.bind(tracker), MEMPOOL_INTERVAL)
+    }
+    throw new Error("There was an error trying to stop the parsing")
+}
+
 module.exports = {
     async sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
@@ -66,64 +99,21 @@ module.exports = {
     },
 
     async stopParsing(){
-        return new Promise(async(resolve, reject) => {
-            this.keepParsing = false
+        this.keepParsing = false
+        stopMempoolPolling(this)
 
-            if (this.mempoolInterval) {
-                clearInterval(this.mempoolInterval)
-                this.mempoolInterval = null
-            }
+        // An aborted loop cannot reach its normal close branch. Close it here,
+        // including when the abort arrives while this call is waiting on boot.
+        if (this.parsingAborted && !this.parsingStopped)
+            await closeAbortedStore(this)
+        if (this.parsingStopped) return true
 
-            // The loop aborted (halt path) instead of stopping normally, so nothing
-            // is left running to reach the else branch and the wait below could only
-            // ever time out and reject, which is what made restorebootstrap and
-            // getbootstrap unreachable on a halted tracker. Finalize the stop here
-            // the way that branch would, closing the store FIRST so a restore wipes
-            // /data with no handle held open. parsingStopped is the idempotence guard:
-            // a second stop call falls through to the resolve path below.
-            if (this.parsingAborted && !this.parsingStopped){
-                try {
-                    await this.stopNativeHistory()
-                    await this.db.close()
-                } catch (err) {
-                    // Reject explicitly: a throw inside this executor never reaches the
-                    // caller's await, it becomes an unhandled rejection and the RPC hangs.
-                    reject(err)
-                    return
-                }
-                this.parsingStopped = true
-                resolve(true)
-                return
-            }
-
-            let triesCount = 10
-
-            while((!this.parsingStopped) && (triesCount > 0)){
-                await this.sleep(1000)
-                triesCount = triesCount - 1
-            }
-
-            if ((triesCount == 0) && (!this.parsingStopped)){
-                // The block loop did not reach its keepParsing check within the
-                // budget (parked in a 200-block commit or the multi-batch mempool
-                // wait). If we reject and leave keepParsing=false, the loop takes
-                // its else branch the moment it next checks, closes the LevelDB, and
-                // sets parsingStopped=true, so start() resolves and launchTracker's
-                // .catch never relaunches: every query then 500s on a closed store
-                // with no process exit for a restart policy to catch. A failed stop
-                // must be a no-op that leaves the tracker running unless shutdown
-                // has latched a drain. A drain keeps both loop and poller stopped.
-                if (!this.drainRequested) {
-                    this.keepParsing = true
-                    if (this.mempoolInterval == null){
-                        this.mempoolInterval = setInterval(this.updateMempool.bind(this), MEMPOOL_INTERVAL)
-                    }
-                }
-                reject(new Error("There was an error trying to stop the parsing"))
-            } else {
-                resolve(true)
-            }
-        })
+        const triesCount = await waitForParsingStop(this)
+        if (this.parsingAborted && !this.parsingStopped)
+            await closeAbortedStore(this)
+        if (triesCount === 0 && !this.parsingStopped)
+            restoreAfterStopTimeout(this)
+        return true
     },
 
     getAddressType(address, network) {

@@ -24,6 +24,11 @@ const { revokeMempoolReadiness } = require('./mempool_readiness.js')
 
 module.exports = {
     async start(){
+        // Clear the previous run's terminal state before any boot await so an
+        // administrative pause cannot mistake a relaunch for an already stopped loop.
+        this.parsingStopped = false
+        this.parsingAborted = false
+        this.keepParsing = !this.drainRequested
         this.db = new LevelUpStore(this.dbName)
         this.mempoolDb = new LevelUpStore("mempool"+this.dbName, true)
         await this.db.createDatabase()
@@ -49,13 +54,6 @@ module.exports = {
         const cursor = await loadSyncCursor.call(this)
         recoverPendingCleanup.call(this, cursor.pendingCleanup)
         const sync = newSyncLoopState.call(this, cursor)
-
-        // A shutdown requested during the awaited boot steps must remain sticky.
-        this.keepParsing = !this.drainRequested
-        this.parsingStopped = false
-        // A relaunched loop is running again, so the previous abort no longer
-        // describes it; leaving this set would let stopParsing close a live store.
-        this.parsingAborted = false
 
         while (true){
             if (this.keepParsing){
