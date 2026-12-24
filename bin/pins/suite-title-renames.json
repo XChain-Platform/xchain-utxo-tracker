@@ -47,8 +47,12 @@
   },
   "titles": {
     "test/unit/security/configuration/dependency_advisories.test.js": {
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.9",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.9"
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.9": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.9": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.18.0": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.22.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.18.0": "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.22.0"
     }
   }
 }
