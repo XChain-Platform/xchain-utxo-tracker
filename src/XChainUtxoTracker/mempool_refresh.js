@@ -18,7 +18,8 @@
 
 const nodeUtil = require('node:util')
 const XChainBlockDecoder = require('../chain/XChainBlockDecoder')
-const { MEMPOOL_BATCH_SIZE, MEMPOOL_INTER_BATCH_SLEEP, MEMPOOL_MAX_TX_FETCH_RETRIES, logger } = require('./constants.js')
+const { MEMPOOL_BATCH_SIZE, MEMPOOL_FAST_BATCH_LIMIT, MEMPOOL_INTER_BATCH_SLEEP,
+    MEMPOOL_MAX_TX_FETCH_RETRIES, logger } = require('./constants.js')
 const { withStoreCommit } = require('./store_commit_lock.js')
 const { readinessGeneration, revokeMempoolReadiness } = require('./mempool_readiness.js')
 
@@ -115,6 +116,7 @@ async function reconvergeMempool(rawMempool, mempoolStartTime, mayDelete, genera
 async function fetchMempoolBatches(rawMempool, counts, mempoolStore){
     let i = 0
     let consecutiveTxFetchFailures = 0
+    const throttle = rawMempool.length > MEMPOOL_BATCH_SIZE * MEMPOOL_FAST_BATCH_LIMIT
     while(i<rawMempool.length){
         if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
         let nextRawMempoolChunk = rawMempool.slice(i, i+MEMPOOL_BATCH_SIZE)
@@ -136,7 +138,10 @@ async function fetchMempoolBatches(rawMempool, counts, mempoolStore){
         if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
 
         i = i + MEMPOOL_BATCH_SIZE
-        if (i < rawMempool.length) await this.sleep(MEMPOOL_INTER_BATCH_SLEEP)
+        if (i < rawMempool.length) {
+            if (throttle) await this.sleep(MEMPOOL_INTER_BATCH_SLEEP)
+            else await new Promise(resolve => setImmediate(resolve))
+        }
     }
 }
 
@@ -183,14 +188,12 @@ async function pruneMempoolStore(rawMempool, counts, mayDelete, mempoolStore){
 }
 
 function logBatchEstimate(rawMempool){
-    // Multi-batch passes are throttled by an inter-batch sleep; on a
-    // large mempool the cumulative sleep dominates the wall-clock cost
-    // of reconverging the in-memory mempool snapshot. Surface an estimate
-    // up front so operators can correlate stale pending-balance windows
-    // with mempool depth during fee spikes.
+    // Large passes are throttled by an inter-batch sleep. Surface the deliberate
+    // delay up front so operators can correlate reconvergence time with depth.
     if (rawMempool.length > MEMPOOL_BATCH_SIZE){
-        let batchCount = Math.ceil(rawMempool.length / MEMPOOL_BATCH_SIZE)
-        let estimatedSeconds = ((batchCount - 1) * MEMPOOL_INTER_BATCH_SLEEP) / 1000
+        const batchCount = Math.ceil(rawMempool.length / MEMPOOL_BATCH_SIZE)
+        const pauseMs = batchCount > MEMPOOL_FAST_BATCH_LIMIT ? MEMPOOL_INTER_BATCH_SLEEP : 0
+        const estimatedSeconds = ((batchCount - 1) * pauseMs) / 1000
         logger.info("Mempool update: "+batchCount+" batches required, estimated minimum reconvergence "+estimatedSeconds+"s")
     }
 }

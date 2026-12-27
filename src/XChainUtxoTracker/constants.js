@@ -42,6 +42,10 @@ const MEMPOOL_INTERVAL = 60000
 
 const MEMPOOL_BATCH_SIZE = 1000
 
+// Ordinary refreshes stay below this many batches. They still yield between
+// batches, but reserve deliberate throttling for larger fills.
+const MEMPOOL_FAST_BATCH_LIMIT = 10
+
 // Breathing room between mempool batches (CPU/IO). Kept small so the cumulative
 // inter-batch sleep stays well under MEMPOOL_INTERVAL even for large mempools
 // (e.g. 50k txs => 49 sleeps => ~73.5s of sleep at 1500ms, vs ~490s at 10s):
@@ -134,6 +138,7 @@ module.exports = {
     DEBUG_TRACE,
     MEMPOOL_INTERVAL,
     MEMPOOL_BATCH_SIZE,
+    MEMPOOL_FAST_BATCH_LIMIT,
     MEMPOOL_INTER_BATCH_SLEEP,
     MEMPOOL_MAX_TX_FETCH_RETRIES,
     BLOCK_FETCH_RETRY_SLEEP_MS,

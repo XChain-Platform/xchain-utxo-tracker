@@ -239,7 +239,7 @@ describe('XChainUtxoTracker (more)', function () {
             sinon.stub(tracker, 'sleep').resolves();
         });
 
-        it('multi-batch: logs estimate and sleeps between batches when rawMempool > MEMPOOL_BATCH_SIZE', async function () {
+        it('multi-batch: avoids a deliberate sleep for an ordinary refresh', async function () {
             // MEMPOOL_BATCH_SIZE=1000; provide 1001 txids to trigger the multi-batch path
             // (lines 1224-1228 and 1284-1286).
             const BATCH_SIZE = 1000;
@@ -254,8 +254,7 @@ describe('XChainUtxoTracker (more)', function () {
             await tracker.updateMempool();
 
             expect(tracker.mempoolBusy).to.be.false;
-            // The inter-batch sleep should have been called at least once (between batch 1 and 2)
-            expect(tracker.sleep.callCount).to.be.at.least(1);
+            expect(tracker.sleep.callCount).to.equal(0);
         });
 
         it('lets the prune delete only when the node tip is the committed tip', async function () {

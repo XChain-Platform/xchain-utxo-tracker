@@ -56,7 +56,7 @@ function runAtYield(mempoolDb, action) {
   };
 }
 
-async function replaceMempoolStore(fx, label) {
+async function replaceMempoolStore(fx, label, installNow = true) {
   const replacement = new LevelUpStore('yield-replacement-' + label + '-' + Date.now(), true);
   await replacement.createDatabase();
   await replacement.endTransaction();
@@ -65,9 +65,12 @@ async function replaceMempoolStore(fx, label) {
     const original = replacement[method].bind(replacement);
     replacement[method] = async (...args) => { touches++; return original(...args); };
   }
-  fx.tracker.mempoolDb = replacement;
-  revokeMempoolReadiness.call(fx.tracker);
-  return { replacement, touches: () => touches };
+  const install = () => {
+    fx.tracker.mempoolDb = replacement;
+    revokeMempoolReadiness.call(fx.tracker);
+  };
+  if (installNow) install();
+  return { replacement, touches: () => touches, install };
 }
 
 async function expectReplacementPassEnds(fx, replacementInfo) {
@@ -233,14 +236,18 @@ describe('mempool store replacement concurrency', function () {
     }
   });
 
-  it('keeps one store when replacement happens during the pause between batches', async function () {
+  it('keeps one store when replacement happens during the yield between batches', async function () {
     const fx = await makeTracker(1001, false);
     let replacementInfo;
     try {
-      fx.tracker.sleep = async () => {
-        if (!replacementInfo) replacementInfo = await replaceMempoolStore(fx, 'pause');
+      replacementInfo = await replaceMempoolStore(fx, 'yield', false);
+      let fetches = 0;
+      fx.tracker.connector.getRawTransactions = async chunk => {
+        if (++fetches === 1) setImmediate(replacementInfo.install);
+        return chunk.map(() => null);
       };
       await fx.tracker.updateMempool();
+      expect(fetches).to.equal(1);
       await expectReplacementPassEnds(fx, replacementInfo);
     } finally {
       if (replacementInfo) await replacementInfo.replacement.close();
