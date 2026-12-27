@@ -17,7 +17,6 @@
  ********************************************************************/
 
 const nodeUtil = require('node:util')
-const bs = require('binary-search')
 const XChainBlockDecoder = require('../chain/XChainBlockDecoder')
 const { MEMPOOL_BATCH_SIZE, MEMPOOL_INTER_BATCH_SLEEP, MEMPOOL_MAX_TX_FETCH_RETRIES, logger } = require('./constants.js')
 const { withStoreCommit } = require('./store_commit_lock.js')
@@ -28,12 +27,16 @@ module.exports = {
         if (!this.mempoolBusy){
             let mempoolStartTime = Date.now()
             this.mempoolBusy = true
+            const mempoolStore = this.mempoolDb
             // Recorded before the listing: readiness withdrawn after this point
             // outdates what the pass lists, so the pass must not assert it.
             const generation = readinessGeneration.call(this)
             let rawMempool = []
             try {
                 let rawMempoolUnordered = await this.connector.getRawMempool()
+                // From this point the node's listing may name transactions the
+                // store lacks. Keep readiness down until every new row commits.
+                this.mempoolReconverged = false
                 insertSortedTxids(rawMempool, rawMempoolUnordered)
             } catch (error){
                 logger.error(nodeUtil.format('Error updating mempool: ' + error.message, error))
@@ -50,30 +53,21 @@ module.exports = {
 
             // Read the tips after the listing, so a block mined since it shows as a mismatch.
             const mayDelete = await committedTipIsNodeTip.call(this)
-            await reconvergeMempool.call(this, rawMempool, mempoolStartTime, mayDelete, generation)
+            await reconvergeMempool.call(this, rawMempool, mempoolStartTime, mayDelete, generation, mempoolStore)
         } else {
             logger.info("Mempool is still busy")
         }
     }
 }
 
-// Inserts each txid of the node's unordered listing into rawMempool at its
-// sorted position, skipping any already there.
+// Sorts the node's listing once and copies its unique txids into rawMempool.
 function insertSortedTxids(rawMempool, rawMempoolUnordered){
-    for (let nextUnorderedItemIndex in rawMempoolUnordered){
-        let nextUnorderedItem = rawMempoolUnordered[nextUnorderedItemIndex]
-
-        // binary-search convention: comparator(element, needle)
-        // returns negative when element < needle (search right).
-        // Pairs with deleteAndCompareTxsNotInList downstream, which
-        // uses the same convention after the fix in commit 095bee7;
-        // both must use the SAME polarity for the sorted list to
-        // round-trip correctly.
-        let newIndex = bs(rawMempool, nextUnorderedItem, function(element, needle) { return element.localeCompare(needle) })
-
-        if (newIndex < 0){
-            rawMempool.splice(-newIndex-1, 0, nextUnorderedItem)
-        }
+    rawMempoolUnordered.sort()
+    let previous = null
+    for (const txid of rawMempoolUnordered){
+        if (txid === previous) continue
+        rawMempool.push(txid)
+        previous = txid
     }
 }
 
@@ -97,57 +91,18 @@ async function committedTipIsNodeTip(){
 // stages what is new one committed batch at a time. Readiness is asserted
 // once every batch has landed and withdrawn on any fault; the pass always
 // releases the busy flag.
-async function reconvergeMempool(rawMempool, mempoolStartTime, mayDelete, generation){
+async function reconvergeMempool(rawMempool, mempoolStartTime, mayDelete, generation, mempoolStore){
     const counts = { transactionsCount: 0, inputsCount: 0, outputsCount: 0,
         deletedTransactionsCount: 0, deletedInputsCount: 0, deletedOutputsCount: 0 }
 
     try {
-        await pruneMempoolStore.call(this, rawMempool, counts, mayDelete)
+        if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+        await pruneMempoolStore.call(this, rawMempool, counts, mayDelete, mempoolStore)
+        if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
         logBatchEstimate(rawMempool)
-
-        // Phase 2: fetch each batch's raw txs (RPC) and the inter-batch
-        // sleep OUTSIDE any open write transaction; only the parse/stage of
-        // the already-fetched batch runs inside its own short-lived
-        // begin/endTransaction. Mid-pass pending-balance reads see each batch
-        // as soon as it commits. Block flushes do not: mempoolBusy is held for
-        // the WHOLE pass (cleared only in the finally below), so a flush and the
-        // post-reorg resync wait for every batch and inter-batch sleep, and the
-        // store-commit lock around each batch commit does not shorten that wait.
-        let i = 0
-        let consecutiveTxFetchFailures = 0
-        while(i<rawMempool.length){
-            let nextRawMempoolChunk = rawMempool.slice(i, i+MEMPOOL_BATCH_SIZE)
-
-            let nextTxsHex = []
-            try {
-                nextTxsHex = await this.connector.getRawTransactions(nextRawMempoolChunk)
-                // Successful fetch: clear the per-pass streak so a future
-                // transient blip starts counting from zero again.
-                consecutiveTxFetchFailures = 0
-
-            } catch (err){
-                consecutiveTxFetchFailures = consecutiveTxFetchFailures + 1
-                noteTxFetchFailure.call(this, err, consecutiveTxFetchFailures)
-                await this.sleep(1000)
-                continue
-            }
-
-            // Parse + stage this fetched batch inside its own transaction,
-            // committed before the inter-batch sleep so readers see it.
-            await stageMempoolBatch.call(this, nextTxsHex, nextRawMempoolChunk, rawMempool, counts)
-
-            i = i + MEMPOOL_BATCH_SIZE
-            // Only throttle between batches: the inter-batch sleep is for
-            // CPU/IO breathing room when a giant mempool needs many passes.
-            // If we just finished the final batch (or only batch), don't
-            // skip the sleep: single-batch updates (typical for regtest and most
-            // mainnet conditions) shouldn't pay a tail latency.
-            if (i < rawMempool.length) {
-                await this.sleep(MEMPOOL_INTER_BATCH_SLEEP)
-            }
-        }
-
-        markMempoolReconverged.call(this, counts, mempoolStartTime, generation)
+        await fetchMempoolBatches.call(this, rawMempool, counts, mempoolStore)
+        if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+        markMempoolReconverged.call(this, counts, mempoolStartTime, generation, mempoolStore)
     } catch (error){
         withdrawMempoolReadiness.call(this, error)
     } finally {
@@ -155,11 +110,41 @@ async function reconvergeMempool(rawMempool, mempoolStartTime, mayDelete, genera
     }
 }
 
-async function pruneMempoolStore(rawMempool, counts, mayDelete){
+// Fetch and throttle outside write transactions. Each fetched batch is staged
+// and committed to the store captured when the pass started.
+async function fetchMempoolBatches(rawMempool, counts, mempoolStore){
+    let i = 0
+    let consecutiveTxFetchFailures = 0
+    while(i<rawMempool.length){
+        if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+        let nextRawMempoolChunk = rawMempool.slice(i, i+MEMPOOL_BATCH_SIZE)
+        let nextTxsHex = []
+        try {
+            nextTxsHex = await this.connector.getRawTransactions(nextRawMempoolChunk)
+            if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+            consecutiveTxFetchFailures = 0
+        } catch (err){
+            if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+            consecutiveTxFetchFailures = consecutiveTxFetchFailures + 1
+            noteTxFetchFailure.call(this, err, consecutiveTxFetchFailures)
+            await this.sleep(1000)
+            continue
+        }
+
+        await stageMempoolBatch.call(this, nextTxsHex, nextRawMempoolChunk,
+            rawMempool, counts, mempoolStore)
+        if (mempoolStoreWasReplaced.call(this, mempoolStore)) return
+
+        i = i + MEMPOOL_BATCH_SIZE
+        if (i < rawMempool.length) await this.sleep(MEMPOOL_INTER_BATCH_SLEEP)
+    }
+}
+
+async function pruneMempoolStore(rawMempool, counts, mayDelete, mempoolStore){
     // Phase 1: prune txs no longer in the node mempool and dedup
     // rawMempool down to only-new txids. This is a DB-only step
-    // (no RPC, no sleep), so its write transaction opens and commits
-    // immediately. The old single begin/endTransaction
+    // (no RPC or throttle sleep), so its write transaction covers only
+    // the yielding walk and its commit. The old single begin/endTransaction
     // spanned the ENTIRE multi-batch fetch/sleep loop below, so on a
     // large mempool (50k txs -> tens of batches, ~1.5s sleep each)
     // the mempool write path stayed uncommitted for >75s. Pending
@@ -167,25 +152,24 @@ async function pruneMempoolStore(rawMempool, counts, mayDelete){
     // for that whole window, and the batch commit landed all-or-
     // nothing at the very end. Scoping the transaction per-batch lets
     // each committed batch become queryable as soon as it lands.
-    await this.mempoolDb.beginTransaction()
+    await mempoolStore.beginTransaction()
     try {
         //This deletes the txs that are in the database but not longer in the mempool. Also, it removes
         //the transactions that already exist in the database, leaving rawMempool only with the new transactions from the mempool
         // Off tip, dedup only: the block flush's cleanup removes mined txs, the next pass at tip evicted ones.
-        let deletedInfo = await this.mempoolDb.deleteAndCompareTxsNotInList(rawMempool, { keepOnly: mayDelete !== true })
+        let deletedInfo = await mempoolStore.deleteAndCompareTxsNotInList(rawMempool, { keepOnly: mayDelete !== true })
         // Commit as the store-commit lock's writer so no address read sees half of it.
         await withStoreCommit(this, async () => {
-            await this.mempoolDb.endTransaction()
+            await mempoolStore.endTransaction()
             // The epoch is a freshness token pagers compare between pages, so it moves
             // only when the prune removed rows. An idle 60 s pass deletes nothing; bumping
             // here made every long paged walk restart although nothing it reads changed.
             // New txs bump it when their batch commits.
             if (deletedInfo.transactionsDeleted || deletedInfo.inputsDeleted || deletedInfo.outputsDeleted) this.mempoolEpoch++
-            if (rawMempool.length) this.mempoolReconverged = false
         })
         // rawMempool now holds only the txs the store still lacks, so the
-        // store is a partial snapshot until the last batch lands. Withdraw
-        // readiness left over from the previous pass;
+        // store is a partial snapshot until the last batch lands. Readiness
+        // was withdrawn immediately after the listing;
         // markMempoolReconverged re-asserts it after the final batch.
         counts.deletedTransactionsCount = deletedInfo.transactionsDeleted
         counts.deletedInputsCount = deletedInfo.inputsDeleted
@@ -193,7 +177,7 @@ async function pruneMempoolStore(rawMempool, counts, mayDelete){
     } catch (err){
         // Close the prune transaction before rethrowing so the batch
         // loop below never starts on top of a half-open transaction.
-        try { await this.mempoolDb.endTransaction(false) } catch (_) {}
+        try { await mempoolStore.endTransaction(false) } catch (_) {}
         throw err
     }
 }
@@ -259,8 +243,8 @@ function isStageableMempoolTx(tx, nodeTxid){
 // Parses and stages one fetched batch inside its own transaction, committed
 // before the caller's inter-batch sleep so readers see it. nodeTxids is the
 // batch's txid list; getRawTransactions answers in that order.
-async function stageMempoolBatch(nextTxsHex, nodeTxids, rawMempool, counts){
-    await this.mempoolDb.beginTransaction()
+async function stageMempoolBatch(nextTxsHex, nodeTxids, rawMempool, counts, mempoolStore){
+    await mempoolStore.beginTransaction()
     try {
         for (let nextTxHexIndex in nextTxsHex){
             let nextTxHex = nextTxsHex[nextTxHexIndex]
@@ -269,7 +253,7 @@ async function stageMempoolBatch(nextTxsHex, nodeTxids, rawMempool, counts){
                 let nextTx = this.xchainBlockDecoder.txFromHex(nextTxHex)
                 if (!isStageableMempoolTx(nextTx, nodeTxids[nextTxHexIndex])) continue
 
-                let countInfo = await this.parseTransaction(this.mempoolDb, nextTx, null, -1, true)
+                let countInfo = await this.parseTransaction(mempoolStore, nextTx, null, -1, true)
 
                 if (counts.transactionsCount % MEMPOOL_BATCH_SIZE == 0){
                     logger.info(""+counts.transactionsCount+" parsed txs of "+rawMempool.length)
@@ -282,25 +266,32 @@ async function stageMempoolBatch(nextTxsHex, nodeTxids, rawMempool, counts){
         }
         // Commit as the store-commit lock's writer so no address read sees half of it.
         await withStoreCommit(this, async () => {
-            await this.mempoolDb.endTransaction()
+            await mempoolStore.endTransaction()
             this.mempoolEpoch++
         })
     } catch (err){
         // Discard this batch's staged writes and rethrow to the
         // outer handler; mempoolBusy is cleared in finally.
-        try { await this.mempoolDb.endTransaction(false) } catch (_) {}
+        try { await mempoolStore.endTransaction(false) } catch (_) {}
         throw err
     }
 }
 
-function markMempoolReconverged(counts, mempoolStartTime, generation){
+function mempoolStoreWasReplaced(mempoolStore){
+    const replaced = this.mempoolDb !== mempoolStore
+    if (replaced) logger.info("The mempool store was replaced during this pass; a fresh pass must assert readiness")
+    return replaced
+}
+
+function markMempoolReconverged(counts, mempoolStartTime, generation, mempoolStore){
     // Every batch that was fetched has been committed, so the in-memory
     // mempool DB now reflects the listing this pass took: readiness can be
     // asserted unless it was withdrawn since the pass began, in which case
     // the listing predates that event and the next pass asserts it. Reset to
     // false on any synced=false transition and on mempool errors, which take
     // the catch path below.
-    const outdated = readinessGeneration.call(this) !== generation
+    const outdated = mempoolStoreWasReplaced.call(this, mempoolStore)
+        || readinessGeneration.call(this) !== generation
     if (outdated) logger.info("Mempool readiness was withdrawn during this pass, so it stays withdrawn until a later pass ends")
     else this.mempoolReconverged = true
     let mempoolEndTime = Date.now()

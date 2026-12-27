@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Keep address reads responsive while refreshing a large mempool.
+
 ## [1.0.4] - 2026-12-15
 
 ### Changed

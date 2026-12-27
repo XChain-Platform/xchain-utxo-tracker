@@ -12,7 +12,6 @@
  *
  **********************************************************************/
 
-const bs = require("binary-search")
 const { P_TX, P_OUT_BLK, P_TX_BLOCK_RECOVERY } = require('./constants')
 const { toMapKey, kBlock, kTx, kTxExact, kTxBlockRecovery, h2b, b2h, pb, rangeEnd } = require('./key_codec')
 const { encodeBlock, decodeBlock, encodeTx, decodeTx } = require('./value_codec')
@@ -307,10 +306,13 @@ module.exports = {
 
     // Mempool helpers
 
-    // Deletes stored txs missing from the sorted txidList and splices the stored ones out of it.
+    // Deletes stored txs missing from sorted txidList and leaves only new txids in it.
     // keepOnly runs the splice alone and deletes nothing.
     async deleteAndCompareTxsNotInList(txidList, { keepOnly = false } = {}){
         const deletedTxs = []
+        let listedIndex = 0
+        let remainingIndex = 0
+        let walked = 0
         const options = {
             gte: pb(P_TX),
             lte: rangeEnd(pb(P_TX)),
@@ -320,27 +322,20 @@ module.exports = {
 
         for await (const [key] of this.db.iterator(options)) {
             const txid = b2h(key.slice(1))   // 64-char hex txid
-            // binary-search convention: comparator(element, needle) returns
-            // negative when element < needle (search to the right). The prior
-            // form `needle.localeCompare(element_first16)` had the sign
-            // INVERTED, and the result check `== -1` only matched the
-            // not-found-at-insertion-index-0 case. Together this caused
-            // ~half of all not-found needles to be misclassified as found
-            // (returning -2 for insertion at index 1). Use `< 0` for any
-            // not-found return and an element-vs-needle comparator.
-            const txidIndex = bs(txidList, txid, function(element, needle) {
-                return element.localeCompare(needle)
-            })
-
-            if (txidIndex < 0) {
-                // Keep a stored tx the node no longer lists when told to keep.
-                if (keepOnly) continue
+            while (listedIndex < txidList.length && txidList[listedIndex] < txid) {
+                txidList[remainingIndex++] = txidList[listedIndex++]
+            }
+            if (txidList[listedIndex] === txid) {
+                listedIndex++
+            } else if (!keepOnly) {
                 await this.deleteTransaction(txid)
                 deletedTxs.push(txid)
-            } else {
-                txidList.splice(txidIndex, 1)
             }
+            if (++walked % 1024 === 0) await new Promise(resolve => setImmediate(resolve))
         }
+        while (listedIndex < txidList.length)
+            txidList[remainingIndex++] = txidList[listedIndex++]
+        txidList.length = remainingIndex
 
         const [inputsDeleted, outputsDeleted] = await Promise.all([
             this.deleteInputsByHints(deletedTxs),
