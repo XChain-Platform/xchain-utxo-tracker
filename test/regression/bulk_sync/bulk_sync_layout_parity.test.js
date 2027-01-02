@@ -41,7 +41,7 @@ const { TX_INDEX_LAYOUT } = require('../../../src/bulk_sync/merger/derive_keys/d
 const { readOutputsRecordSize } = require('../../../src/bulk_sync/orchestrator.js');
 const bulkLayout         = require('../../../src/bulk_sync/merger/derive_keys/record_layout.js');
 const liveConstants      = require('../../../src/store/level_up_db/constants.js');
-const { Q_UNDO_WATERMARK_KEY } = require('../../../src/XChainUtxoTracker/constants.js');
+const { Q_UNDO_WATERMARK_KEY, SEEDED_UNDO_MARKER_KEY } = require('../../../src/XChainUtxoTracker/constants.js');
 const {
     kBlock, kTx, kInput, kOutputFromBuf, kOutHint, kInHint,
     kStoredBlk, kScriptBlkFromBuf, kOutBlk, kBlkScriptFromBuf,
@@ -88,7 +88,6 @@ function declaredIn(file, root) {
 // Live keyspaces a seed deliberately does not write (src/bulk_sync/SPEC.md).
 const UNSEEDED = {
     K: 'reorg-recovery reverse index for deleted outputs, skipped entirely by the seed',
-    M: 'reorg-recovery reverse index for deleted hints, skipped entirely by the seed',
     P: 'transient pending-cleanup marker that exists only across a crash',
     R: 'halt marker that exists only on an unrecoverable store',
     A: 'native history of watched addresses only, written live and by the per-address backfill, never chain-wide',
@@ -96,11 +95,13 @@ const UNSEEDED = {
     U: 'the history watch list, written only when a caller asks for an address',
 };
 
-// Keyspaces the loader writes outside the prefix files: the LAST_* markers and Q.
+// Keyspaces the loader writes outside the prefix files. M contains only the
+// zero-block seed marker; live 69-byte M reverse-index rows remain unseeded.
 const META_SEEDED = [
     String.fromCharCode(liveConstants.PREFIX_LAST_BLOCK_HEIGHT[0]),
     String.fromCharCode(liveConstants.PREFIX_LAST_BLOCK_HASH[0]),
     String.fromCharCode(Q_UNDO_WATERMARK_KEY[0]),
+    String.fromCharCode(SEEDED_UNDO_MARKER_KEY[0]),
 ];
 
 // Every first-byte keyspace the live store declares, as letter -> where it is
@@ -351,6 +352,14 @@ describe('Regression (bulk-sync): seeded records match the live builders for eve
                 expect(expected[p], `no expectation for prefix ${p}`).to.be.an('array').that.is.not.empty;
                 const seeded = await collectPrefix(db, liveConstants[PREFIX_NAMES[p]]);
                 expect(seeded, `prefix ${p}`).to.deep.equal(expected[p]);
+            }
+            expect(await collectPrefix(db, SEEDED_UNDO_MARKER_KEY[0])).to.deep.equal([
+                SEEDED_UNDO_MARKER_KEY.toString('hex') + '|' + block2.hash.toString('hex'),
+            ]);
+            const bFile = fs.readFileSync(path.join(tmp, 'keys', 'B.dat'));
+            expect(bFile.length).to.equal(2 * LAYOUT.B.recordSize);
+            for (let off = 0; off < bFile.length; off += LAYOUT.B.recordSize) {
+                expect(bFile[off]).to.equal(liveConstants.P_BLOCK);
             }
         } finally {
             await db.close();

@@ -36,7 +36,6 @@ const {
 const { writeScriptCandidates,
         deriveScriptKeys }      = require('./derive_keys_pass_scripts.js')
 const { deriveSpendKeys }      = require('./derive_keys_pass_spends.js')
-const { P_HINT_DEL }           = require('../../../store/level_up_db/constants.js')
 
 // T.dat carries the block height after the key so the sort orders colliding
 // txids by block and the loader's later put (the higher block) wins the slot;
@@ -173,7 +172,7 @@ async function deriveBlockKeys(ctx, stats) {
         nRaw.close()
     }
 
-    stats.blocks = bRaw.count - (lastBlockHash ? 1 : 0)
+    stats.blocks = bRaw.count
     stats.T      = tRaw ? tRaw.count : 0
     stats.N      = nWindow.length
     stats.B      = stats.blocks
@@ -237,11 +236,6 @@ function scanMetaBlocks(ctx, meta, bRawPath, tRawPath, txIndexRaw) {
             lastHeight    = blk.height
             lastBlockHash = Buffer.from(blk.blockHash)
         }
-        // The zero-block M key identifies the bulk-seeded N tip after loading.
-        if (lastBlockHash) bRaw.write((buf, off) => {
-            buf[off] = P_HINT_DEL; buf.fill(0, off + 1, off + 33)
-            lastBlockHash.copy(buf, off + 33); buf.fill(0, off + 65, off + LAYOUT.B.recordSize)
-        })
     } finally {
         meta.close()
         bRaw.close()

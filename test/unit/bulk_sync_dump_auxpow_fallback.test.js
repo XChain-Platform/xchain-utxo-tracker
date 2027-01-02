@@ -40,7 +40,7 @@ function mockConnector({ batchError = null, badHeights = [], perBlockError = nul
         calls,
         async getBlocksBatch(heights) {
             calls.plain++;
-            return heights.map((h) => ({ height: h, hash: headerFor(h).hash, hex: 'plain' + h }));
+            return heights.map((h) => ({ height: h, hash: headerFor(h).hash, hex: headerFor(h).headerHex + '00' }));
         },
         async getBlocksBatchWithoutAuxPow() {
             calls.batch++;
@@ -114,6 +114,24 @@ describe('bulk-sync dump AuxPoW strip fallback', function () {
         const blocks = await fetchDumpBatch(connector, [5, 6], false);
         expect(connector.calls.plain).to.equal(1);
         expect(connector.calls.batch).to.equal(0);
-        expect(blocks.map((b) => b.hex)).to.deep.equal(['plain5', 'plain6']);
+        expect(blocks.map((b) => b.hex)).to.deep.equal([headerFor(5).headerHex + '00', headerFor(6).headerHex + '00']);
+    });
+});
+
+describe('bulk-sync dump requested-hash check', function () {
+    it('refuses a batch that answers one height with another block', async function () {
+        for (const auxPow of [false, true]) {
+            const connector = mockConnector();
+            const swapped = async (heights) => heights.map((h) =>
+                ({ height: h, hash: headerFor(h).hash, hex: headerFor(h === 6 ? 999 : h).headerHex + '00' }));
+            connector.getBlocksBatch = swapped;
+            connector.getBlocksBatchWithoutAuxPow = swapped;
+            let caught = null;
+            try { await fetchDumpBatch(connector, [5, 6], auxPow); } catch (err) { caught = err; }
+            expect(caught).to.be.an('error');
+            expect(caught.message).to.match(/^block 6 header hashes to/);
+            expect(caught.auxPowParseFailure).to.equal(undefined);
+            expect(connector.calls.strip).to.have.length(0);
+        }
     });
 });

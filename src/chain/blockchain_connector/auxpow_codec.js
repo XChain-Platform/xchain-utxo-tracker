@@ -163,6 +163,12 @@ function assertWholeBlock(blockHex) {
     }
     const txs = block.transactions || []
     if (txs.length < 1) throw new Error('AuxPoW parse: stripped block holds no transactions')
+    const txids = new Set()
+    for (const tx of txs) {
+        const txid = Buffer.from(tx.getHash()).toString('hex')
+        if (txids.has(txid)) throw new Error('AuxPoW parse: block is merkle-mutated (CVE-2012-2459) by duplicate transaction ' + tx.getId())
+        txids.add(txid)
+    }
     const used = block.byteLength()
     if (used !== buf.length) {
         throw new Error('AuxPoW parse: stripped block has ' + (buf.length - used) + ' bytes after its last transaction')

@@ -34,13 +34,15 @@ const TX_HEX =
     '01' + '0100000000000000' + '00' +
     '00000000';
 const TXID = 'a'.repeat(64);
+// A second transaction, apart from TX_HEX by its lock time: no block may repeat one.
+const TX2_HEX = TX_HEX.slice(0, -8) + '01000000';
+const TXID2 = 'b'.repeat(64);
 // 80-byte header (160 hex chars). Reassembly copies it as is; its merkle root is
-// that of a block holding TX_HEX twice, so the two-tx reassembled block decodes
+// that of a block holding TX_HEX then TX2_HEX, so the two-tx reassembled block decodes
 // (the block decoder refuses a root that does not match the transactions).
-const TX_HASH = crypto.createHash('sha256').update(crypto.createHash('sha256')
-    .update(Buffer.from(TX_HEX, 'hex')).digest()).digest();
-const TWO_TX_ROOT = crypto.createHash('sha256').update(crypto.createHash('sha256')
-    .update(Buffer.concat([TX_HASH, TX_HASH])).digest()).digest('hex');
+const sha256d = (bytes) => crypto.createHash('sha256').update(crypto.createHash('sha256')
+    .update(bytes).digest()).digest();
+const TWO_TX_ROOT = sha256d(Buffer.concat([TX_HEX, TX2_HEX].map(hex => sha256d(Buffer.from(hex, 'hex'))))).toString('hex');
 const HEADER_HEX = '04016200' + '11'.repeat(32) + TWO_TX_ROOT + '11'.repeat(12);
 
 function makeConnector(overrides) {
@@ -93,11 +95,11 @@ describe('malformed-AuxPoW block reassembly fallback', function () {
         it('rebuilds header + tx-count varint + raw txs, parseable as a block', async function () {
             const connector = makeConnector({
                 getBlockHeader: async () => HEADER_HEX,
-                getBlockVerbose: async () => ({ tx: [TXID, TXID] }),
-                getRawTransaction: async () => TX_HEX,
+                getBlockVerbose: async () => ({ tx: [TXID, TXID2] }),
+                getRawTransaction: async (txid) => (txid === TXID ? TX_HEX : TX2_HEX),
             });
             const hex = await connector.getBlockReassembled('hash');
-            expect(hex).to.equal(HEADER_HEX + '02' + TX_HEX + TX_HEX);
+            expect(hex).to.equal(HEADER_HEX + '02' + TX_HEX + TX2_HEX);
             const block = new XChainBlockDecoder('dogecoin-mainnet').blockFromHex(hex);
             expect(block.transactions.length).to.equal(2);
         });

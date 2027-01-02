@@ -17,6 +17,7 @@
  ********************************************************************/
 
 const { BLOCK_FETCH_RETRY_SLEEP_MS, PREFETCH_SIZE, logger } = require('./constants.js')
+const { assertHeaderMatchesHash } = require('../chain/auxpow_block_fetch.js')
 
 // Sync loop steps, called with the tracker as `this`; sync_loop.js says how.
 
@@ -65,6 +66,20 @@ async function fetchBlock(height){
     return { hash, hex }
 }
 
+// Refuse a fetch that carries no transactions or is not the block it was asked for,
+// before anything is decoded or stored.
+function assertFetchedBlock(height, fetched){
+    const fetchedHexLength = fetched && typeof fetched.hex === 'string'
+        ? fetched.hex.length
+        : null
+    if (fetchedHexLength === null || fetchedHexLength <= 160) {
+        throw new Error('getblock returned no block body for ' +
+            (fetched && fetched.hash ? fetched.hash : 'unknown block') +
+            ' (hex length ' + String(fetchedHexLength) + ')')
+    }
+    assertHeaderMatchesHash(height, fetched.hash, fetched.hex)
+}
+
 // The next block's hash and bytes: rebuilt per-tx once the AuxPoW strip keeps
 // failing at this height, else from the prefetch queue, else fetched directly.
 // On a failure it counts both streaks, waits, and returns null (the pass ends);
@@ -92,6 +107,7 @@ async function fetchNextBlock(sync, nextBlockHeight){
             sync.prefetchQueue = []
             fetched = await fetchBlock.call(this, nextBlockHeight)
         }
+        assertFetchedBlock(nextBlockHeight, fetched)
         nextBlockHash = fetched.hash
         nextBlockHex = fetched.hex
         // Successful fetch: clear the desync streak so a future

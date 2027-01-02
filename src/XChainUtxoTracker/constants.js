@@ -19,6 +19,7 @@
 const config = require('../config')
 const memoryBudget = require('../store/memory_budget')
 const { getLogger } = require('../observability')
+const { P_HINT_DEL } = require('../store/level_up_db/constants.js')
 
 const CHECK_BLOCK_DELAY_MS = 1000 //1 second to continously ask for new block when all has been parsed
 
@@ -40,6 +41,10 @@ const DEBUG_TRACE = config.DEBUG_TRACE
 const MEMPOOL_INTERVAL = 60000
 
 const MEMPOOL_BATCH_SIZE = 1000
+
+// Ordinary refreshes stay below this many batches. They still yield between
+// batches, but reserve deliberate throttling for larger fills.
+const MEMPOOL_FAST_BATCH_LIMIT = 10
 
 // Breathing room between mempool batches (CPU/IO). Kept small so the cumulative
 // inter-batch sleep stays well under MEMPOOL_INTERVAL even for large mempools
@@ -118,6 +123,11 @@ const P_PENDING_CLEANUP_KEY = Buffer.from([0x50])
 // window ever got, so a window at or above it never shrank.
 const Q_UNDO_WATERMARK_KEY = Buffer.from([0x51])
 
+// The bulk loader records the seeded N-window tip under a key no live M row can
+// use. Recovery reads only the first 32 value bytes, so older 40-byte values stay
+// compatible with the loader's exact 32-byte block hash.
+const SEEDED_UNDO_MARKER_KEY = Buffer.concat([Buffer.from([P_HINT_DEL]), Buffer.alloc(32)])
+
 module.exports = {
     CHECK_BLOCK_DELAY_MS,
     BLOCKCHAIN_INFO_REFRESH_MS,
@@ -128,6 +138,7 @@ module.exports = {
     DEBUG_TRACE,
     MEMPOOL_INTERVAL,
     MEMPOOL_BATCH_SIZE,
+    MEMPOOL_FAST_BATCH_LIMIT,
     MEMPOOL_INTER_BATCH_SLEEP,
     MEMPOOL_MAX_TX_FETCH_RETRIES,
     BLOCK_FETCH_RETRY_SLEEP_MS,
@@ -140,5 +151,6 @@ module.exports = {
     logger,
     PREFETCH_SIZE,
     P_PENDING_CLEANUP_KEY,
-    Q_UNDO_WATERMARK_KEY
+    Q_UNDO_WATERMARK_KEY,
+    SEEDED_UNDO_MARKER_KEY
 }

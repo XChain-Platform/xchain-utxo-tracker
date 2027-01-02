@@ -60,6 +60,8 @@ const lock = require(path.join(root, 'package-lock.json'));
 // interceptor config cloning, and a form-serializer maxDepth bypass. Unlike
 // the rest of this list axios is a direct runtime dependency of most
 // services, so it is pinned in dependencies rather than through overrides.
+// 1.22.0 is the floor because it also stops a slash-only baseURL from
+// sending a request to another host.
 //
 // js-yaml <4.3.1: merge-key ("<<") chains expand quadratically, so a small
 // document forces unbounded CPU. Dev-only here, via mocha's config loader.
@@ -95,9 +97,9 @@ const advisories = [
     // default export, so only modern minimatch (named `import { expand }`)
     // can consume it. Pinning minimatch here keeps the pair from drifting
     // apart into a tree that installs but throws on first glob match.
-    { name: 'minimatch', minSafe: [11, 0, 9], majorSeries: 11 },
+    { name: 'minimatch', minSafe: [11, 0, 10], majorSeries: 11 },
     { name: 'glob', minSafe: [14, 0, 6], majorSeries: 14 },
-    { name: 'axios', minSafe: [1, 18, 0], majorSeries: 1 },
+    { name: 'axios', minSafe: [1, 22, 0], majorSeries: 1 },
     { name: 'js-yaml', minSafe: [4, 3, 1], majorSeries: 4 },
     { name: 'serialize-javascript', minSafe: [7, 0, 5], majorSeries: 7 },
     { name: 'shell-quote', minSafe: [1, 9, 0], majorSeries: 1 },
@@ -201,7 +203,7 @@ describe('Security: remediated dependency advisories @regression @tier4', functi
 
         const axios = require('axios');
         assert.ok(axios.VERSION, 'axios did not expose a VERSION');
-        assert.ok(cmp(parse(axios.VERSION), [1, 18, 0]) >= 0,
-            `installed axios is ${axios.VERSION}, inside the vulnerable range (fixed in 1.18.0)`);
+        assert.ok(cmp(parse(axios.VERSION), [1, 22, 0]) >= 0,
+            `installed axios is ${axios.VERSION}, inside the vulnerable range (fixed in 1.22.0)`);
     });
 });

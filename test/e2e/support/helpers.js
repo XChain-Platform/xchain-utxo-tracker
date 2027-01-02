@@ -110,12 +110,17 @@ function makeCoinbaseTx(addressIndex, valueSats = 50 * SATOSHI) {
  * The critical detail: prevHash must be a Buffer in *internal* byte order (reversed from display hex).
  * The start() loop does: util.uint8ArrayToHex(Buffer.from(block.prevHash).reverse()) to get display hex.
  */
-function makeBlock(height, previousHashHex, transactions, hash) {
-  const blockHash = hash || randHash();
+function makeBlock(height, previousHashHex, transactions) {
+  // A random 80-byte header, hashed like a real one: the tracker refuses a fetched
+  // block whose header does not hash to the block hash it asked for.
+  const header = crypto.randomBytes(80);
+  const once = createHash('sha256').update(header).digest();
+  const blockHash = createHash('sha256').update(once).digest().reverse().toString('hex');
   // Convert previousHashHex to internal byte order (reversed)
   const prevHashBuf = Buffer.from(previousHashHex, 'hex').reverse();
   return {
     hash: blockHash,
+    hex: header.toString('hex') + 'fakebody_' + blockHash,
     height,
     previousHash: previousHashHex,
     timestamp: 1700000000 + height * 600,
@@ -218,10 +223,11 @@ function stubBlockchain(tracker, initialBlocks) {
     throw new Error('Block height out of range: ' + height);
   };
 
-  // Returns a fake hex string keyed by hash.
-  // Stub getBlock: returns a fake hex string keyed by hash
+  // Stub getBlock: returns the block's header hex and a fake body keyed by hash
   tracker.connector.getBlock = async (hash) => {
-    return 'fakehex_' + hash;
+    const block = state.hashToBlock.get(hash);
+    if (!block) throw new Error('Block not found: ' + hash);
+    return block.hex;
   };
 
   // Used for non-AuxPoW prefetching.
@@ -230,15 +236,15 @@ function stubBlockchain(tracker, initialBlocks) {
     return heights.map(h => {
       const b = state.blocks[h];
       if (!b) throw new Error('Block not found at height ' + h);
-      return { height: h, hash: b.hash, hex: 'fakehex_' + b.hash };
+      return { height: h, hash: b.hash, hex: b.hex };
     });
   };
 
   // Maps our fake hex back to the mock block object.
   // Stub blockFromHex: maps our fake hex back to the mock block object
   tracker.xchainBlockDecoder.blockFromHex = (hex) => {
-    // hex is 'fakehex_<hash>'
-    const hash = hex.replace('fakehex_', '');
+    // hex is '<header hex>fakebody_<hash>'
+    const hash = hex.split('fakebody_')[1];
     const block = state.hashToBlock.get(hash);
     if (!block) throw new Error('Unknown block hex: ' + hex);
     // Fresh object with a fresh prevHash buffer, since start() mutates it via .reverse().

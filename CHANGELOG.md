@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Mempool refreshes of up to ten batches now yield without deliberate inter-batch delays.
+- Keep address reads responsive while refreshing a large mempool.
+
 ## [1.0.4] - 2026-12-15
 
 ### Changed

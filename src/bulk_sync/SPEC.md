@@ -183,6 +183,7 @@ for that stream:
 | B / N                | `blockHash`                          | meta (blocks)   |
 | LAST_BLOCK_{HEIGHT,HASH} | max height                       | meta (blocks)   |
 | Q (0x51) undo-window watermark | seeded N window depth, decimal string, same batch as LAST_* | meta (blocks) |
+| M (0x4D) zero-block seed marker | 32 zero bytes -> last block hash, same batch as LAST_* | meta (blocks) |
 | LAYOUT_VERSION | store layout version, decimal string, same batch as LAST_* | constant |
 
 `Q` is seeded so a fresh seed carries the watermark a live tracker at the same tip holds;
@@ -194,8 +195,11 @@ unrecoverable, so a healthy store never carries it and it is never seeded either
 `validate_db` run against a halted truth DB therefore reports one expected `missing` key
 under 0x52, which is not a seeding defect.
 
-The `K` and `M` reorg-recovery reverse indices are skipped entirely. The `W`
-creation-block reverse index IS seeded (one record per pre-cancellation output created
+The `K` and `M` reorg-recovery reverse-index rows are not seeded. The loader writes one
+zero-block M marker naming the seeded N-window tip for the live reorg-depth check;
+`validate_db` treats that exact candidate-only key as expected only when its value names
+the candidate's last block hash. The `W` creation-block reverse index IS seeded (one
+record per pre-cancellation output created
 in the last `resolveUndoBlocks(network)` seeded blocks, i.e. height >= lastHeight -
 undoBlocks + 1, the same block set as the seeded `N` window, matching where the live
 path calls `insertOutputBlock`; outputs in older blocks get no W record; see the W.dat

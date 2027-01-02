@@ -16,7 +16,7 @@
 // only after every batch had been fetched and every inter-batch sleep had
 // elapsed, so on a large mempool the write path stayed uncommitted for tens of
 // seconds and pending-balance reads saw the previous pass's stale snapshot the
-// whole time. These tests pin the fix: RPC fetches and inter-batch sleeps run
+// whole time. These tests pin the fix: RPC fetches and batch boundaries run
 // with NO open transaction, and each batch commits independently.
 
 const { expect } = require('chai');
@@ -26,7 +26,7 @@ const XChainUtxoTracker = require('../../src/XChainUtxoTracker');
 const LevelUpStore = require('../../src/store/level_up_db');
 
 // MEMPOOL_BATCH_SIZE is 1000 in the source; use enough txids to force several
-// batches (and therefore several inter-batch sleeps) so the "spans the whole
+// batches (and therefore several inter-batch yields) so the "spans the whole
 // loop" regression would be observable.
 const TXID_COUNT = 2500;
 
@@ -71,7 +71,7 @@ describe('updateMempool transaction scope (write transaction must not span the f
 
   afterEach(closeMempoolFixture);
 
-  it('never holds an open mempool transaction during RPC fetch or inter-batch sleep', async function () {
+  it('never holds an open mempool transaction during RPC fetch', async function () {
     const txids = [];
     for (let i = 0; i < TXID_COUNT; i++) txids.push(randTxid());
 
@@ -104,8 +104,7 @@ describe('updateMempool transaction scope (write transaction must not span the f
     // The core invariant: NO fetch and NO sleep saw an open transaction.
     expect(fetchOpenStates.length).to.be.greaterThan(1);
     expect(fetchOpenStates.every((open) => open === false), 'no RPC fetch inside a transaction').to.equal(true);
-    expect(sleepOpenStates.length).to.be.greaterThan(0);
-    expect(sleepOpenStates.every((open) => open === false), 'no inter-batch sleep inside a transaction').to.equal(true);
+    expect(sleepOpenStates, 'ordinary refreshes have no deliberate sleep').to.deep.equal([]);
 
     // Commits are incremental (prune + one per batch), not a single spanning
     // commit at the very end.
@@ -248,7 +247,7 @@ describe("updateMempool readiness during a multi-batch pass", function () {
     expect(tracker.mempoolReconverged).to.equal(true);
     await tracker.updateMempool();
 
-    expect(samples.length, "3 fetches and 2 inter-batch sleeps").to.equal(5);
+    expect(samples.length, "3 fetches and no deliberate sleeps").to.equal(3);
     for (const s of samples) {
       expect(s.flag, "flag during " + s.label).to.equal(false);
       expect(s.published, "published mempool_ready during " + s.label).to.equal(false);

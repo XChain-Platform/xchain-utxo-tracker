@@ -145,8 +145,8 @@ function trackerArchiveIdentity(network) {
 }
 
 // Parse bootstrap.json text into { module, coin, network, height }. Null when the text is
-// absent, not JSON, or not format 1: an archive published before the member existed
-// reads as "identity unknown", never as an error.
+// absent, not JSON, or not format 1. The authenticated identity gate distinguishes an
+// absent legacy member from a present member it cannot safely interpret.
 function parseArchiveMeta(text) {
     if (typeof text !== 'string') return null;
     let parsed;

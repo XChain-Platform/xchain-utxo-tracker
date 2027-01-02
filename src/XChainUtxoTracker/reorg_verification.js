@@ -17,10 +17,8 @@
  ********************************************************************/
 
 const nodeUtil = require('node:util')
-const { REMOVE_SPENT, logger } = require('./constants.js')
+const { REMOVE_SPENT, SEEDED_UNDO_MARKER_KEY, logger } = require('./constants.js')
 const XChainUtxoTracker = require('../XChainUtxoTracker.js')
-const { P_HINT_DEL } = require('../store/level_up_db/constants.js')
-const { pb } = require('../store/level_up_db/key_codec.js')
 const { RETRY_WALK, nodeBlockHashOrRetry } = require('./reorg_node_reads.js')
 const { withStoreCommit } = require('./store_commit_lock.js')
 const { withHistoryWrite } = require('../native_history/write_lock.js')
@@ -186,8 +184,6 @@ async function rollbackBudget(){
     const spentByEarlierPassesThisProcess = Math.min(spentBeforeEntry, this.reorgRollbacksThisProcess || 0)
     return { windowAtEntry, budget, watermarkAtEntry, heldBefore, spentBeforeEntry, spentByEarlierPassesThisProcess }
 }
-const SEEDED_UNDO_MARKER_KEY = Buffer.concat([pb(P_HINT_DEL), Buffer.alloc(32)])
-
 async function recoverableWindowDepth(){
     if (!this.db || !this.db.db || typeof this.db.db.get !== 'function') return this.lastBlocks.length
     // The bulk pass stores its seeded N tip under an impossible zero-block M key.
